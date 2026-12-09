@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoFru Scan</title>
+<style id="page-style"></style>
+<style>
+  :root{
+    --bg:#f4f5f2; --card:#fff; --ink:#1d2320; --muted:#6b736e; --line:#dfe3dc;
+    --brand:#2f6b3a; --brand-ink:#fff;
+    --green:#1f9d55; --yellow:#f2c200; --orange:#ee7a1a; --blue:#2b6fd6; --red:#d23a2f; --idle:#8a938d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header.top{display:flex;align-items:center;gap:24px;background:var(--brand);color:var(--brand-ink);padding:10px 20px}
+  .brand{font-weight:700;font-size:18px;letter-spacing:.2px}
+  .demo{background:#ffd54a;color:#3a2f00;font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;margin-left:6px;vertical-align:middle}
+  nav a{color:#dfeee2;text-decoration:none;margin-right:6px;padding:7px 12px;border-radius:6px;font-weight:600}
+  nav a.on{background:rgba(255,255,255,.18);color:#fff}
+  .cust{margin-left:auto;font-size:13px;opacity:.9}
+  main{padding:20px;max-width:1400px;margin:0 auto}
+  h2{font-size:17px;margin:26px 0 10px}
+  h2 .n{color:var(--muted);font-weight:500}
+  .kpis{display:flex;gap:12px;flex-wrap:wrap}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;min-width:150px}
+  .kpi b{display:block;font-size:24px}
+  .kpi span{color:var(--muted);font-size:13px}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;font-weight:600}
+  button.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+  button.small{padding:4px 10px;font-size:13px}
+  button:disabled{opacity:.45;cursor:default}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+  th{background:#eef1ec;font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+  tr:last-child td{border-bottom:none}
+  .empty{color:var(--muted);padding:14px;background:var(--card);border:1px dashed var(--line);border-radius:10px}
+  .chip{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:9px;margin:0 4px 3px 0;white-space:nowrap}
+  .chip.red{background:#fde3e1;color:#9b1c13}.chip.blue{background:#dfeafd;color:#174a9c}
+  .chip.orange{background:#fde9d6;color:#97470a}.chip.yellow{background:#fff3bf;color:#6b5400}
+  .muted{color:var(--muted)} .nowrap{white-space:nowrap}
+  input[type=text],input[type=number],input[type=date],select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff}
+  .note{font-size:12px;color:#6b5400;background:#fff8d6;border-radius:6px;padding:3px 6px;margin-top:4px;max-width:380px}
+  /* Scan-Platz */
+  .panel{border-radius:14px;padding:28px 30px;color:#fff;min-height:190px;display:flex;flex-direction:column;justify-content:center}
+  .panel .t{font-size:40px;font-weight:800;line-height:1.1}
+  .panel .s{font-size:22px;margin-top:8px;font-weight:600}
+  .panel .d{font-size:17px;margin-top:10px;opacity:.95}
+  .s-idle{background:var(--idle)} .s-green{background:var(--green)} .s-yellow{background:var(--yellow);color:#2b2300}
+  .s-orange{background:var(--orange)} .s-blue{background:var(--blue)} .s-red{background:var(--red)}
+  #scanform{margin:16px 0}
+  #scanin{width:100%;font-size:26px;padding:14px 16px;border:2px solid var(--brand);border-radius:10px}
+  .cols{display:grid;grid-template-columns:1fr 1.3fr;gap:20px}
+  .recent{list-style:none;margin:0;padding:0}
+  .recent li{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--idle);border-radius:8px;padding:7px 10px;margin-bottom:6px;font-size:14px}
+  .recent li.green{border-left-color:var(--green)}.recent li.yellow{border-left-color:var(--yellow)}
+  .recent li.orange{border-left-color:var(--orange)}.recent li.blue{border-left-color:var(--blue)}.recent li.red{border-left-color:var(--red)}
+  .labels{display:flex;flex-wrap:wrap;gap:12px}
+  .labels .lwrap{width:200px;height:300px;overflow:hidden;border:1px solid var(--line);background:#fff;border-radius:6px}
+  .labels .label{transform:scale(.53);transform-origin:top left}
+  details.demo-tools{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+  details.demo-tools summary{font-weight:700;cursor:pointer}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+  .form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;max-width:640px}
+  .form label{display:block;margin:10px 0 4px;font-weight:600}
+  .hint{font-size:13px;color:var(--muted);margin-top:4px}
+  /* Druckvorlagen (auch in der Vorschau benutzt) */
+  .label{width:100mm;height:150mm;padding:4mm;font-family:Arial,sans-serif;color:#000;background:#fff;display:flex;flex-direction:column;gap:2.5mm;border:0}
+  .lb-top{display:flex;justify-content:space-between;align-items:center;border-bottom:.6mm solid #000;padding-bottom:2mm}
+  .lb-car{font-size:11mm;font-weight:900;letter-spacing:.5mm}
+  .lb-demo{font-size:3mm;font-weight:700;border:.4mm solid #000;padding:1mm 1.5mm;text-align:center;max-width:38mm}
+  .lb-from{font-size:2.8mm}
+  .lb-to{border:.4mm solid #000;padding:2.5mm;font-size:4.4mm;line-height:1.3}
+  .lb-tt{font-size:2.6mm;text-transform:uppercase;margin-bottom:1mm}
+  .lb-meta{display:flex;justify-content:space-between;font-size:4mm;font-weight:700;border-top:.4mm solid #000;border-bottom:.4mm solid #000;padding:1.5mm 0}
+  .lb-bc{height:24mm;margin-top:auto} .lb-bc svg{width:100%;height:100%}
+  .lb-trk{text-align:center;font-size:4mm;font-weight:700;letter-spacing:.4mm}
+  .ls-page{width:190mm;min-height:270mm;font-family:Arial,sans-serif;color:#000;background:#fff;font-size:10.5pt;page-break-after:always;break-after:page;position:relative}
+  .ls-flags{display:flex;gap:3mm;margin-bottom:5mm;flex-wrap:wrap}
+  .ls-flag{border:1mm solid #000;padding:2mm 4mm;font-size:16pt;font-weight:900}
+  .ls-flag.inv{background:#000;color:#fff}
+  .ls-head{display:flex;justify-content:space-between;align-items:flex-start}
+  .ls-title{font-size:20pt;font-weight:700}
+  .ls-bc{width:70mm;height:16mm} .ls-bc svg{width:100%;height:100%}
+  .ls-no{text-align:center;font-size:11pt;font-weight:700;letter-spacing:.5mm}
+  .ls-addr{margin:10mm 0 6mm;font-size:11pt;line-height:1.4}
+  .ls-note{border:.5mm solid #000;padding:3mm;margin:4mm 0;font-size:11pt}
+  .ls-table{width:100%;border-collapse:collapse;border:none;margin-top:4mm}
+  .ls-table th,.ls-table td{border-bottom:.3mm solid #999;padding:2mm;font-size:10.5pt;background:none;color:#000;text-transform:none;letter-spacing:0}
+  .ls-foot{margin-top:6mm;font-size:10.5pt}
+  .sheet{width:190mm;font-family:Arial,sans-serif;color:#000}
+  .sheet h1{font-size:16pt} .sheet table{border:none} .sheet th,.sheet td{border-bottom:.3mm solid #999;color:#000;background:none}
+  .cmd{border:.5mm solid #000;padding:6mm;margin:0 0 8mm;text-align:center}
+  .cmd b{font-size:20pt;display:block;margin-bottom:3mm} .cmd svg{width:120mm;height:22mm}
+  @media screen{#print-area{display:none}}
+  @media print{
+    header.top,main{display:none!important}
+    body{background:#fff}
+    #print-area{display:block}
+    .label{page-break-after:always;break-after:page}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">RoFru Scan <span class="demo">DEMO</span></div>
+  <nav>
+    <a href="#buero" data-v="buero">Büro</a>
+    <a href="#scan" data-v="scan">Scan-Platz</a>
+    <a href="#protokoll" data-v="protokoll">Protokoll</a>
+    <a href="#einstellungen" data-v="einstellungen">Einstellungen</a>
+  </nav>
+  <div class="cust" id="cust"></div>
+</header>
+<main id="app"></main>
+<div id="print-area"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   RoFru Scan – Demo-Version
+   Alle Daten sind erfunden und liegen nur im Browser (localStorage).
+   Es gibt noch keine Verbindung zu Billbee. Labels sind Muster.
+   ===================================================================== */
+
+// ---------- Code 128 (Zeichensatz B) ----------
+const C128 = ["212222","222122","222221","121223","121322","131222","122213","122312","132212","221213","221312","231212","112232","122132","122231","113222","123122","123221","223211","221132","221231","213212","223112","312131","311222","321122","321221","312212","322112","322211","212123","212321","232121","111323","131123","131321","112313","132113","132311","211313","231113","231311","112133","112331","132131","113123","113321","133121","313121","211331","231131","213113","213311","213131","311123","311321","331121","312113","312311","332111","314111","221411","431111","111224","111422","121124","121421","141122","141221","112214","112412","122114","122411","142112","142211","241211","221114","413111","241112","134111","111242","121142","121241","114212","124112","124211","411212","421112","421211","212141","214121","412121","111143","111341","131141","114113","114311","411113","411311","113141","114131","311141","411131","211412","211214","211232","2331112"];
+function barcodeSVG(text, h){
+  h = h || 60;
+  const codes = [104];
+  for (const ch of String(text)) { let c = ch.charCodeAt(0) - 32; if (c < 0 || c > 94) c = 0; codes.push(c); }
+  let sum = 104;
+  for (let i = 1; i < codes.length; i++) sum += codes[i] * i;
+  codes.push(sum % 103); codes.push(106);
+  const widths = codes.map(c => C128[c]).join('');
+  let x = 10, rects = '';
+  for (let i = 0; i < widths.length; i++) {
+    const w = +widths[i];
+    if (i % 2 === 0) rects += `<rect x="${x}" y="0" width="${w}" height="${h}"/>`;
+    x += w;
+  }
+  return `<svg viewBox="0 0 ${x + 10} ${h}" preserveAspectRatio="none" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${x + 10}" height="${h}" fill="#fff"/><g fill="#000">${rects}</g></svg>`;
+}
+
+// ---------- Helfer ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtKg = n => (n == null ? '–' : (Math.round(n * 10) / 10).toFixed(1).replace('.', ',') + ' kg');
+const fmtDT = ts => new Date(ts).toLocaleString('de-DE', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+const fmtD = ts => new Date(ts).toLocaleDateString('de-DE');
+const dayStart = ts => { const d = new Date(ts); d.setHours(0,0,0,0); return d.getTime(); };
+const isToday = ts => ts && dayStart(ts) === dayStart(Date.now());
+function age(ts){
+  const h = (Date.now() - ts) / 36e5;
+  const days = Math.round((dayStart(Date.now()) - dayStart(ts)) / 864e5);
+  if (days === 0) return h < 1 ? 'seit ' + Math.max(1, Math.round(h * 60)) + ' Min.' : 'seit ' + Math.round(h) + ' Std.';
+  return days === 1 ? 'seit gestern' : 'seit ' + days + ' Tagen';
+}
+function rnd(n, chars){ chars = chars || '0123456789'; let s = ''; for (let i = 0; i < n; i++) s += chars[Math.floor(Math.random() * chars.length)]; return s; }
+const STATUS = {bestaetigt:'Bestätigt', bezahlt:'Bezahlt', fulfillment:'Im Fulfillment', versendet:'Versendet', storniert:'Storniert'};
+
+// ---------- Demo-Daten ----------
+const CATALOG = {
+  'SES-K6':   {name:'Testartikel Karton 6 × 0,75 l',  w:8.4},
+  'SES-K12':  {name:'Testartikel Karton 12 × 0,33 l', w:6.1},
+  'SES-BIB5': {name:'Testartikel Bag-in-Box 5 l',     w:5.4},
+  'SES-PROBE':{name:'Testartikel Probierpaket',       w:3.2},
+  'SES-SET':  {name:'Testartikel Geschenkset',        w:null}
+};
+const NAMES = [
+  ['Erika Musterfrau','Musterstraße 12','96476','Bad Rodach'],
+  ['Max Mustermann','Hauptstraße 3','96450','Coburg'],
+  ['Getränke Beispiel GmbH','Industriering 7','98646','Hildburghausen'],
+  ['Anna Beispiel','Am Markt 5','96215','Lichtenfels'],
+  ['Jonas Probe','Lindenweg 22','96465','Neustadt b. Coburg'],
+  ['Hofladen Muster','Dorfstraße 1','96482','Ahorn'],
+  ['Lea Testmann','Bahnhofstraße 9','96317','Kronach'],
+  ['Weinhandel Exempel','Brauhausgasse 4','96047','Bamberg']
+];
+function makeOrder(no, created, carrier, status, items, note, tags, nameIdx){
+  const its = items.map(([sku, qty]) => ({sku, name: CATALOG[sku].name, qty, w: CATALOG[sku].w}));
+  const weight = its.some(i => i.w == null) ? null : Math.round(its.reduce((a, i) => a + i.qty * i.w, 0) * 10) / 10;
+  const n = NAMES[nameIdx % NAMES.length];
+  return {no:String(no), created, carrier, status, items:its, weight, note:note || '', tags:tags || [],
+          rcpt:{name:n[0], street:n[1], zip:n[2], city:n[3]},
+          printedAt:null, ack:false, spedition:false, paletteAt:null, dsv:null, shippedAt:null, shipments:[]};
+}
+function demoOrders(){
+  const now = Date.now(), y = dayStart(now) - 864e5;
+  const o = [
+    makeOrder(10451, y + 9*36e5,  'DHL', 'bezahlt',    [['SES-K6',2]], '', [], 0),
+    makeOrder(10452, y + 11*36e5, 'UPS', 'bestaetigt', [['SES-K12',1],['SES-BIB5',1]], '', [], 1),
+    makeOrder(10453, y + 14*36e5, 'DHL', 'bezahlt',    [['SES-K6',4]], '', [], 2),
+    makeOrder(10454, now - 5*36e5, 'UPS', 'bezahlt',   [['SES-K6',5],['SES-K12',2]], '', [], 3),
+    makeOrder(10455, now - 4*36e5, 'DHL', 'bezahlt',   [['SES-PROBE',3]], 'Bitte Grußkarte beilegen (liegt im Fach am Packtisch).', [], 4),
+    makeOrder(10456, now - 4*36e5, 'DHL', 'bezahlt',   [['SES-K6',10]], '#PALETTE – Anlieferung an Rampe, 30 Min. vorher anrufen.', [], 5),
+    makeOrder(10457, now - 3*36e5, 'UPS', 'bezahlt',   [['SES-K12',8]], '', ['Palette'], 6),
+    makeOrder(10458, now - 3*36e5, 'DHL', 'bezahlt',   [['SES-K6',3]], 'Kunde fragt, ob evtl. auf Palette möglich.', [], 7),
+    makeOrder(10459, now - 2*36e5, 'DHL', 'bezahlt',   [['SES-SET',2]], '', [], 0),
+    makeOrder(10460, now - 2*36e5, 'UPS', 'bestaetigt',[['SES-BIB5',2],['SES-PROBE',1]], '', [], 1),
+    makeOrder(10461, now - 1*36e5, 'DHL', 'storniert', [['SES-K6',1]], '', [], 2)
+  ];
+  // zwei Lieferscheine wurden „gestern“ schon gedruckt, aber nicht gepackt
+  o[0].status = 'fulfillment'; o[0].printedAt = y + 15*36e5;
+  o[1].status = 'fulfillment'; o[1].printedAt = y + 15*36e5;
+  return o;
+}
+
+// ---------- Zustand ----------
+const KEY = 'rofruscan_demo_v1';
+function load(){ try { const r = localStorage.getItem(KEY); if (r) return JSON.parse(r); } catch (e) {} return null; }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function initState(){ return {settings:{limitKg:21, customer:'SESES', printMode:'preview'}, orders:demoOrders(), log:[], nextNo:10462}; }
+let S = load() || initState();
+// nur für die laufende Sitzung
+const T = {armed:null, pending:null, last:{code:'', at:0},
+           panel:{cls:'idle', t:'Bereit', s:'Lieferschein scannen', d:''}, labels:[], recent:[],
+           range:null};
+
+// ---------- Fachlogik ----------
+const isPalette = o => (o.tags || []).some(t => t.toLowerCase() === 'palette') || /#palette/i.test(o.note || '');
+const paletteWarn = o => !isPalette(o) && /palett/i.test(o.note || '');
+const pkgCount = o => o.weight == null ? null : Math.max(1, Math.ceil(o.weight / S.settings.limitKg - 1e-9));
+const qtySum = o => o.items.reduce((a, i) => a + i.qty, 0);
+const activeShip = o => (o.shipments || []).filter(s => s.active);
+const isNew = o => o.status === 'bestaetigt' || o.status === 'bezahlt';
+function flags(o){
+  const f = [];
+  if (o.weight == null) f.push(['red', 'GEWICHT FEHLT']);
+  if (isPalette(o) || o.spedition) f.push(['blue', 'PALETTE']);
+  else { const n = pkgCount(o); if (n > 1) f.push(['orange', n + ' PAKETE']); }
+  if (o.note) f.push(['yellow', 'HINWEIS']);
+  if (paletteWarn(o)) f.push(['yellow', 'Palette erwähnt?']);
+  return f;
+}
+function mainSku(o){ return o.items.slice().sort((a, b) => b.qty - a.qty)[0].sku; }
+function logEntry(type, o, s){
+  S.log.push({at:Date.now(), customer:S.settings.customer, no:o.no, type,
+              pkg: s ? s.pkg : '', carrier: s ? s.carrier : (type === 'palette' || type === 'dsv' ? 'Spedition' : ''),
+              tracking: s ? s.tracking : (o.dsv || ''), weight: s ? s.weight : o.weight, items: qtySum(o)});
+}
+function tracking(c){ return c === 'UPS' ? '1Z' + rnd(6, 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789') + rnd(10) : '0034' + rnd(16); }
+function newShipment(o, weight){
+  const s = {pkg:(o.shipments || []).length + 1, carrier:o.carrier, tracking:tracking(o.carrier),
+             weight:Math.round(weight * 10) / 10, at:Date.now(), active:true};
+  o.shipments.push(s); logEntry('paket', o, s);
+  return s;
+}
+
+// ---------- Druck ----------
+function doPrint(html, kind){
+  $('#print-area').innerHTML = html;
+  $('#page-style').textContent = kind === 'label' ? '@page{size:100mm 150mm;margin:0}' : '@page{size:A4;margin:10mm}';
+  setTimeout(() => window.print(), 30);
+}
+function lsHTML(o){
+  const fl = flags(o).map(([c, t]) => {
+    if (t === 'HINWEIS') return `<div class="ls-flag">HINWEIS BEACHTEN</div>`;
+    if (t === 'Palette erwähnt?') return `<div class="ls-flag">PALETTE ERWÄHNT – PRÜFEN</div>`;
+    return `<div class="ls-flag inv">${esc(t)}</div>`;
+  }).join('');
+  const rows = o.items.map((i, k) => `<tr><td>${k + 1}</td><td>${esc(i.sku)}</td><td>${esc(i.name)}</td><td style="text-align:right">${i.qty}</td></tr>`).join('');
+  const n = pkgCount(o);
+  return `<div class="ls-page">
+    ${fl ? `<div class="ls-flags">${fl}</div>` : ''}
+    <div class="ls-head">
+      <div><div class="ls-title">Lieferschein</div><div>${esc(S.settings.customer)} · Versand durch Rodacher Fruchtsäfte</div>
+      <div style="margin-top:2mm">Bestelldatum: ${fmtD(o.created)} · Versand: <b>${esc(o.carrier)}</b></div></div>
+      <div><div class="ls-bc">${barcodeSVG(o.no, 50)}</div><div class="ls-no">${esc(o.no)}</div></div>
+    </div>
+    <div class="ls-addr"><b>${esc(o.rcpt.name)}</b><br>${esc(o.rcpt.street)}<br>${esc(o.rcpt.zip)} ${esc(o.rcpt.city)}</div>
+    ${o.note ? `<div class="ls-note"><b>Hinweis:</b> ${esc(o.note)}</div>` : ''}
+    <table class="ls-table"><thead><tr><th>Pos.</th><th>Artikelnr.</th><th>Bezeichnung</th><th style="text-align:right">Menge</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="ls-foot">Artikel gesamt: <b>${qtySum(o)}</b> · Gewicht: <b>${fmtKg(o.weight)}</b>${(n && !isPalette(o)) ? ` · Pakete: <b>${n}</b>` : ''}</div>
+  </div>`;
+}
+function labelHTML(o, s, ofTxt){
+  return `<div class="label">
+    <div class="lb-top"><div class="lb-car">${esc(s.carrier)}</div><div class="lb-demo">DEMO – KEIN GÜLTIGES LABEL</div></div>
+    <div class="lb-from">Abs.: ${esc(S.settings.customer)} c/o Rodacher Fruchtsäfte</div>
+    <div class="lb-to"><div class="lb-tt">Empfänger</div><b>${esc(o.rcpt.name)}</b><br>${esc(o.rcpt.street)}<br><b>${esc(o.rcpt.zip)} ${esc(o.rcpt.city)}</b></div>
+    <div class="lb-meta"><span>Paket ${esc(ofTxt)}</span><span>${fmtKg(s.weight)}</span><span>Best. ${esc(o.no)}</span></div>
+    <div class="lb-bc">${barcodeSVG(s.tracking, 70)}</div>
+    <div class="lb-trk">${esc(s.tracking)}</div>
+  </div>`;
+}
+function printLS(list){
+  if (!list.length) return;
+  const sorted = list.slice().sort((a, b) => mainSku(a).localeCompare(mainSku(b)) || a.no.localeCompare(b.no));
+  doPrint(sorted.map(lsHTML).join(''), 'a4');
+  const now = Date.now();
+  sorted.forEach(o => { if (isNew(o)) { o.status = 'fulfillment'; o.printedAt = now; } });
+  save(); render();
+}
+function printHandover(){
+  const ships = [];
+  S.orders.forEach(o => activeShip(o).forEach(s => { if (isToday(s.at)) ships.push({o, s}); }));
+  const by = {};
+  ships.forEach(x => (by[x.s.carrier] = by[x.s.carrier] || []).push(x));
+  let html = `<div class="sheet"><h1>Übergabeliste ${fmtD(Date.now())} – ${esc(S.settings.customer)}</h1>`;
+  if (!ships.length) html += '<p>Heute wurden noch keine Pakete erzeugt.</p>';
+  Object.keys(by).sort().forEach(c => {
+    html += `<h2>${esc(c)}: ${by[c].length} Pakete</h2><table class="ls-table"><thead><tr><th>Bestellung</th><th>Paket</th><th>Sendungsnummer</th><th>Gewicht</th></tr></thead><tbody>` +
+      by[c].map(x => `<tr><td>${esc(x.o.no)}</td><td>${x.s.pkg}</td><td>${esc(x.s.tracking)}</td><td>${fmtKg(x.s.weight)}</td></tr>`).join('') +
+      `</tbody></table><p style="margin-top:12mm">Übergeben an Fahrer (Name, Unterschrift): ______________________________</p>`;
+  });
+  doPrint(html + '</div>', 'a4');
+}
+function printCommands(){
+  const c = (code, t, d) => `<div class="cmd"><b>${t}</b>${barcodeSVG(code, 60)}<div>${esc(code)}</div><div style="margin-top:2mm;font-size:10pt">${d}</div></div>`;
+  doPrint(`<div class="sheet"><h1>Steuer-Barcodes Scan-Platz</h1>
+    ${c('CMD-PALETTE', 'PALETTE', 'Zuerst diesen Barcode, dann den Lieferschein scannen: Bestellung geht auf Palette, kein Label.')}
+    ${c('CMD-STORNO', 'STORNO', 'Zuerst diesen Barcode, dann den Lieferschein scannen: das zuletzt erzeugte Label wird storniert.')}
+    ${c('CMD-ABBRUCH', 'ABBRUCH', 'Setzt den Scan-Platz zurück.')}</div>`, 'a4');
+}
+
+// ---------- Scan-Platz ----------
+let audio = null;
+function beep(kind){
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const seq = {ok:[[880,.12],[1320,.14]], warn:[[520,.25]], info:[[660,.09],[660,.09]], err:[[220,.15],[220,.15],[220,.15]]}[kind] || [];
+    let t = audio.currentTime;
+    seq.forEach(([f, d]) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = f; o.type = 'square'; g.gain.value = .08;
+      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + d); t += d + .06;
+    });
+  } catch (e) {}
+}
+function setPanel(cls, t, s, d, sound){ T.panel = {cls, t, s, d: d || ''}; if (sound) beep(sound); }
+function addRecent(code, cls, text){ T.recent.unshift({at:Date.now(), code, cls, text}); T.recent = T.recent.slice(0, 12); }
+function showLabels(o, ships, ofFn){
+  T.labels = ships.map(s => ({tracking:s.tracking, html:labelHTML(o, s, ofFn(s))}));
+  if (S.settings.printMode === 'dialog') doPrint(T.labels.map(l => l.html).join(''), 'label');
+}
+
+function handleScan(raw){
+  const code = String(raw || '').trim();
+  if (!code) return;
+  const now = Date.now();
+  if (code === T.last.code && now - T.last.at < 1500) return;      // versehentlicher Doppelscan
+  T.last = {code, at:now};
+  if (T.pending && now > T.pending.until) T.pending = null;
+  const up = code.toUpperCase();
+
+  if (up === 'CMD-ABBRUCH') { T.armed = null; T.pending = null; setPanel('idle', 'Abgebrochen', 'Bereit für den nächsten Lieferschein', '', 'info'); return render(); }
+  if (up === 'CMD-PALETTE') { T.armed = 'PALETTE'; T.pending = null; setPanel('blue', 'Palette-Modus', 'Jetzt den Lieferschein scannen – es wird kein Label erzeugt', '', 'info'); return render(); }
+  if (up === 'CMD-STORNO')  { T.armed = 'STORNO';  T.pending = null; setPanel('orange', 'Storno-Modus', 'Jetzt den Lieferschein scannen – das zuletzt erzeugte Label wird storniert', '', 'warn'); return render(); }
+
+  const o = S.orders.find(x => x.no === code);
+  if (!o) { T.armed = null; setPanel('red', 'Unbekannte Bestellung', `„${esc(code)}“ wurde nicht gefunden`, 'Lieferschein prüfen oder im Büro nachfragen.', 'err'); addRecent(code, 'red', 'nicht gefunden'); return render(); }
+  if (o.status === 'storniert') { T.armed = null; setPanel('red', 'Bestellung storniert', `Bestellung ${esc(o.no)} ist storniert – nicht versenden`, 'Ware zurück ins Lager, Lieferschein ins Büro.', 'err'); addRecent(o.no, 'red', 'storniert'); return render(); }
+
+  const armed = T.armed; T.armed = null;
+
+  // Storno
+  if (armed === 'STORNO') {
+    const act = activeShip(o);
+    if (!act.length) { setPanel('red', 'Nichts zu stornieren', `Bestellung ${esc(o.no)} hat kein aktives Label`, '', 'err'); addRecent(o.no, 'red', 'Storno: kein Label'); return render(); }
+    const s = act[act.length - 1];
+    s.active = false; s.cancelAt = now; logEntry('storno', o, s);
+    const left = activeShip(o).length;
+    if (!left) { o.status = 'fulfillment'; o.shippedAt = null; }
+    T.labels = T.labels.filter(l => l.tracking !== s.tracking);
+    save();
+    setPanel('orange', 'Label storniert', `Bestellung ${esc(o.no)}, Paket ${s.pkg} · ${esc(s.tracking)}`, left ? `${left} Label(s) bleiben aktiv.` : 'Bestellung steht wieder auf „Im Fulfillment“.', 'warn');
+    addRecent(o.no, 'orange', `Storno Paket ${s.pkg}`); return render();
+  }
+
+  // Palette (vom Kunden gekennzeichnet oder am Packplatz umgestellt)
+  if (armed === 'PALETTE' || isPalette(o) || o.spedition) {
+    if (o.dsv) { setPanel('blue', 'Bereits per Spedition versendet', `Bestellung ${esc(o.no)} · DSV ${esc(o.dsv)}`, '', 'info'); addRecent(o.no, 'blue', 'Spedition, bereits versendet'); return render(); }
+    if (activeShip(o).length) { setPanel('red', 'Hat schon Paketlabels', `Bestellung ${esc(o.no)}: erst mit STORNO die Labels stornieren, dann PALETTE`, '', 'err'); addRecent(o.no, 'red', 'Palette nicht möglich'); return render(); }
+    const first = !o.spedition;
+    if (first) { o.spedition = true; o.paletteAt = now; if (o.status !== 'fulfillment') o.status = 'fulfillment'; logEntry('palette', o); save(); }
+    setPanel('blue', 'Palette – kein Label', `Bestellung ${esc(o.no)} steht im Büro unter „Spedition offen“`,
+      (armed === 'PALETTE' ? 'Am Packplatz auf Palette umgestellt.' : (first ? 'Vom Kunden als Palette gekennzeichnet.' : 'War schon erfasst.')) + (o.note ? '<br>Hinweis: ' + esc(o.note) : ''), 'info');
+    addRecent(o.no, 'blue', 'Palette'); return render();
+  }
+
+  if (o.weight == null) {
+    const miss = o.items.filter(i => i.w == null).map(i => esc(i.name)).join(', ');
+    setPanel('red', 'Gewicht fehlt', `Bestellung ${esc(o.no)} kann kein Label bekommen`, `Ohne Gewicht in Billbee: ${miss}. Büro informieren – der Kunde muss das Gewicht pflegen.`, 'err');
+    addRecent(o.no, 'red', 'Gewicht fehlt'); return render();
+  }
+
+  // Hinweis muss bestätigt werden
+  if (o.note && !o.ack && o.status !== 'versendet') {
+    if (T.pending && T.pending.type === 'note' && T.pending.no === o.no) { o.ack = true; T.pending = null; }
+    else {
+      T.pending = {type:'note', no:o.no, until:now + 60000};
+      setPanel('yellow', 'Hinweis beachten', esc(o.note), 'Gelesen? Lieferschein erneut scannen, dann kommt das Label.' + (paletteWarn(o) ? '<br><b>Palette erwähnt:</b> Falls Palette, zuerst ABBRUCH, dann PALETTE und Lieferschein scannen.' : ''), 'warn');
+      addRecent(o.no, 'yellow', 'Hinweis angezeigt'); return render();
+    }
+  }
+
+  // bereits versendet → weiteres Paket nur nach erneutem Scan
+  if (o.status === 'versendet') {
+    if (T.pending && T.pending.type === 'extra' && T.pending.no === o.no) {
+      T.pending = null;
+      const cnt = activeShip(o).length;
+      const s = newShipment(o, Math.min(S.settings.limitKg, o.weight / (cnt + 1)));
+      save(); showLabels(o, [s], x => x.pkg + ' (Zusatz)');
+      setPanel('green', 'Weiteres Label gedruckt', `Bestellung ${esc(o.no)} · Paket ${s.pkg} · ${fmtKg(s.weight)}`, `${esc(o.carrier)} · ${esc(o.rcpt.name)} · Gewicht ggf. im Büro korrigieren`, 'ok');
+      addRecent(o.no, 'green', `Zusatzpaket ${s.pkg}`); return render();
+    }
+    T.pending = {type:'extra', no:o.no, until:now + 30000};
+    setPanel('orange', 'Bereits versendet', `Bestellung ${esc(o.no)} hat schon ${activeShip(o).length} Label(s)`, 'Weiteres Paket nötig? Lieferschein innerhalb von 30 Sekunden erneut scannen.', 'warn');
+    addRecent(o.no, 'orange', 'bereits versendet'); return render();
+  }
+
+  // Normalfall: Labels nach Gewichtsgrenze
+  const n = pkgCount(o), each = o.weight / n;
+  const made = [];
+  for (let i = 0; i < n; i++) made.push(newShipment(o, each));
+  o.status = 'versendet'; o.shippedAt = now; T.pending = null;
+  save(); showLabels(o, made, s => s.pkg + ' von ' + n);
+  setPanel('green', n > 1 ? `${n} Labels gedruckt` : 'Label gedruckt',
+    n > 1 ? `${n} Pakete à ${fmtKg(Math.round(each * 10) / 10)} · Bestellung ${esc(o.no)}` : `1 Paket · ${fmtKg(o.weight)} · Bestellung ${esc(o.no)}`,
+    `${esc(o.carrier)} · ${esc(o.rcpt.name)}, ${esc(o.rcpt.city)}`, 'ok');
+  addRecent(o.no, 'green', n > 1 ? `${n} Pakete` : '1 Paket');
+  render();
+}
+
+// ---------- Ansichten ----------
+function orderCells(o){
+  return `<td class="nowrap"><b>${esc(o.no)}</b><div class="muted">${esc(STATUS[o.status])}</div></td>
+    <td class="nowrap">${fmtDT(o.created)}</td>
+    <td>${esc(o.rcpt.name)}<div class="muted">${esc(o.rcpt.zip)} ${esc(o.rcpt.city)}</div></td>
+    <td>${o.items.map(i => `${i.qty} × ${esc(i.name)}`).join('<br>')}</td>
+    <td class="nowrap">${fmtKg(o.weight)}</td>
+    <td>${esc(o.carrier)}</td>
+    <td>${flags(o).map(([c, t]) => `<span class="chip ${c}">${esc(t)}</span>`).join('')}${o.note ? `<div class="note">${esc(o.note)}</div>` : ''}</td>`;
+}
+const HEAD = '<th>Bestellung</th><th>Eingang</th><th>Empfänger</th><th>Artikel</th><th>Gewicht</th><th>Versand</th><th>Vermerke</th>';
+
+function viewBuero(){
+  const neu = S.orders.filter(isNew);
+  const inArb = S.orders.filter(o => o.status === 'fulfillment' && !o.spedition);
+  const sped = S.orders.filter(o => o.spedition && o.status !== 'versendet');
+  const today = S.orders.filter(o => o.status === 'versendet' && (isToday(o.shippedAt) || isToday(o.dsvAt)));
+  let pk = 0, byCar = {};
+  S.orders.forEach(o => activeShip(o).forEach(s => { if (isToday(s.at)) { pk++; byCar[s.carrier] = (byCar[s.carrier] || 0) + 1; } }));
+  const pal = S.orders.filter(o => isToday(o.paletteAt)).length;
+  const table = (list, extraHead, extraCell) => list.length
+    ? `<table><thead><tr>${HEAD}${extraHead}</tr></thead><tbody>${list.map(o => `<tr>${orderCells(o)}${extraCell(o)}</tr>`).join('')}</tbody></table>`
+    : '<div class="empty">Keine Bestellungen.</div>';
+  return `
+  <div class="kpis">
+    <div class="kpi"><b>${neu.length}</b><span>Neu</span></div>
+    <div class="kpi"><b>${inArb.length}</b><span>Im Fulfillment</span></div>
+    <div class="kpi"><b>${sped.length}</b><span>Spedition offen</span></div>
+    <div class="kpi"><b>${today.length}</b><span>Heute versendet (Bestellungen)</span></div>
+    <div class="kpi"><b>${pk}</b><span>Pakete heute ${Object.keys(byCar).sort().map(c => `· ${esc(c)} ${byCar[c]}`).join(' ')}</span></div>
+    <div class="kpi"><b>${pal}</b><span>Paletten heute</span></div>
+  </div>
+  <div class="bar">
+    <button class="primary" data-act="print-new" ${neu.length ? '' : 'disabled'}>Neue Lieferscheine drucken (${neu.length})</button>
+    <button data-act="handover">Übergabeliste drucken</button>
+    <button data-act="demo-add">Demo: 3 neue Bestellungen erzeugen</button>
+  </div>
+  <h2>Neu <span class="n">– noch kein Lieferschein gedruckt</span></h2>
+  ${table(neu, '<th></th>', o => `<td><button class="small" data-act="print-one" data-id="${esc(o.no)}">LS drucken</button></td>`)}
+  <h2>Im Fulfillment <span class="n">– Lieferschein gedruckt, noch nicht versendet</span></h2>
+  ${table(inArb, '<th>Gedruckt</th><th></th>', o => `<td class="nowrap">${o.printedAt ? age(o.printedAt) : '–'}</td><td><button class="small" data-act="print-one" data-id="${esc(o.no)}">Nachdrucken</button></td>`)}
+  <h2>Spedition offen <span class="n">– DSV-Auftrag anlegen, dann Sendungsnummer eintragen</span></h2>
+  ${table(sped, '<th>DSV-Sendungsnummer</th>', o => `<td class="nowrap"><input type="text" id="dsv-${esc(o.no)}" placeholder="Sendungsnr." size="14"> <button class="small" data-act="dsv-done" data-id="${esc(o.no)}">Versendet</button></td>`)}
+  <h2>Heute versendet</h2>
+  ${today.length ? `<table><thead><tr><th>Bestellung</th><th>Empfänger</th><th>Versand</th><th>Sendungsnummern</th><th>Zeit</th></tr></thead><tbody>${
+    today.map(o => `<tr><td><b>${esc(o.no)}</b></td><td>${esc(o.rcpt.name)}</td>
+      <td>${o.dsv ? 'Spedition (DSV)' : `${esc(o.carrier)} · ${activeShip(o).length} Paket(e)`}</td>
+      <td>${o.dsv ? esc(o.dsv) : activeShip(o).map(s => esc(s.tracking)).join('<br>')}</td>
+      <td class="nowrap">${fmtDT(o.dsvAt || o.shippedAt)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Heute noch nichts versendet.</div>'}
+  `;
+}
+
+function viewScan(){
+  const p = T.panel;
+  const armed = T.armed ? `<div class="chip ${T.armed === 'PALETTE' ? 'blue' : 'orange'}" style="font-size:14px;margin-top:8px">Modus aktiv: ${T.armed}</div>` : '';
+  const open = S.orders;
+  return `
+  <div class="panel s-${p.cls}"><div class="t">${p.t}</div><div class="s">${p.s}</div>${p.d ? `<div class="d">${p.d}</div>` : ''}</div>
+  ${armed}
+  <form id="scanform" autocomplete="off"><input id="scanin" type="text" placeholder="Lieferschein scannen …" autocomplete="off"></form>
+  <div class="cols">
+    <div><h2>Letzte Scans</h2>${T.recent.length ? `<ul class="recent">${T.recent.map(r => `<li class="${r.cls}"><b>${esc(r.code)}</b> · ${esc(r.text)} <span class="muted">${new Date(r.at).toLocaleTimeString('de-DE')}</span></li>`).join('')}</ul>` : '<div class="empty">Noch nichts gescannt.</div>'}</div>
+    <div><h2>Labels ${S.settings.printMode === 'preview' ? '(Vorschau – Demo)' : ''}</h2>
+      ${T.labels.length ? `<div class="labels">${T.labels.map(l => `<div class="lwrap">${l.html}</div>`).join('')}</div>
+      <div class="bar"><button data-act="print-labels">Labels drucken</button></div>` : '<div class="empty">Nach dem Scan erscheinen hier die Labels.</div>'}
+    </div>
+  </div>
+  <details class="demo-tools"><summary>Demo-Werkzeuge (ohne Scanner testen)</summary>
+    <div class="row">
+      <select id="demo-sel">${open.map(o => `<option value="${esc(o.no)}">${esc(o.no)} · ${esc(STATUS[o.status])} · ${esc(o.rcpt.name)}${flags(o).length ? ' · ' + flags(o).map(f => f[1]).join(', ') : ''}</option>`).join('')}</select>
+      <button data-act="scan-demo">Scannen</button>
+    </div>
+    <div class="row">
+      <button data-act="cmd" data-id="CMD-PALETTE">PALETTE scannen</button>
+      <button data-act="cmd" data-id="CMD-STORNO">STORNO scannen</button>
+      <button data-act="cmd" data-id="CMD-ABBRUCH">ABBRUCH scannen</button>
+      <button data-act="print-cmds">Steuer-Barcodes drucken</button>
+    </div>
+    <div class="hint">Gleicher Lieferschein zweimal innerhalb von 1,5 Sekunden zählt als versehentlicher Doppelscan und wird ignoriert. Zum Bestätigen also kurz warten und erneut scannen.</div>
+  </details>`;
+}
+
+function stats(from, to){
+  let orders = 0, pk = 0, pal = 0, art = 0; const byCar = {};
+  S.orders.forEach(o => {
+    const ships = activeShip(o).filter(s => s.at >= from && s.at < to);
+    const palIn = o.paletteAt && o.paletteAt >= from && o.paletteAt < to;
+    if (ships.length || palIn) { orders++; art += qtySum(o); }
+    pk += ships.length; ships.forEach(s => byCar[s.carrier] = (byCar[s.carrier] || 0) + 1);
+    if (palIn) pal++;
+  });
+  return {orders, pk, pal, art, byCar};
+}
+function getRange(){
+  if (!T.range) { const d = new Date(); T.range = {from:new Date(d.getFullYear(), d.getMonth(), 1).getTime(), to:dayStart(Date.now())}; }
+  return T.range;
+}
+const isoDay = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function viewProtokoll(){
+  const r = getRange(), to = r.to + 864e5;
+  const st = stats(r.from, to);
+  const log = S.log.filter(l => l.at >= r.from && l.at < to).slice().reverse();
+  const TYPE = {paket:'Paket', palette:'Palette', storno:'Storno', dsv:'DSV versendet'};
+  return `
+  <div class="row">Zeitraum <input type="date" id="r-from" value="${isoDay(r.from)}"> bis <input type="date" id="r-to" value="${isoDay(r.to)}">
+    <button data-act="range">Anzeigen</button> <button data-act="export-csv">Export CSV (Excel)</button></div>
+  <div class="kpis">
+    <div class="kpi"><b>${st.art}</b><span>Artikel gepackt</span></div>
+    <div class="kpi"><b>${st.orders}</b><span>Bestellungen</span></div>
+    <div class="kpi"><b>${st.pk}</b><span>Pakete ${Object.keys(st.byCar).sort().map(c => `· ${esc(c)} ${st.byCar[c]}`).join(' ')}</span></div>
+    <div class="kpi"><b>${st.pal}</b><span>Paletten</span></div>
+  </div>
+  <h2>Protokoll <span class="n">(${log.length} Einträge)</span></h2>
+  ${log.length ? `<table><thead><tr><th>Zeit</th><th>Kunde</th><th>Bestellung</th><th>Art</th><th>Paket</th><th>Versand</th><th>Sendungsnummer</th><th>Gewicht</th><th>Artikel</th></tr></thead><tbody>${
+    log.slice(0, 400).map(l => `<tr><td class="nowrap">${fmtDT(l.at)}</td><td>${esc(l.customer)}</td><td>${esc(l.no)}</td><td>${esc(TYPE[l.type] || l.type)}</td><td>${esc(l.pkg)}</td><td>${esc(l.carrier)}</td><td>${esc(l.tracking)}</td><td class="nowrap">${fmtKg(l.weight)}</td><td>${l.items}</td></tr>`).join('')
+  }</tbody></table>` : '<div class="empty">Im Zeitraum gibt es keine Einträge.</div>'}
+  <div class="hint">Artikel und Bestellungen zählen jede Bestellung, die im Zeitraum ein aktives Paket oder eine Palette bekommen hat. Stornierte Labels zählen nicht.</div>`;
+}
+function exportCSV(){
+  const r = getRange(), to = r.to + 864e5;
+  const rows = [['Zeitpunkt','Kunde','Bestellung','Art','Paket','Versand','Sendungsnummer','Gewicht kg','Artikel']];
+  S.log.filter(l => l.at >= r.from && l.at < to).forEach(l =>
+    rows.push([new Date(l.at).toLocaleString('de-DE'), l.customer, l.no, l.type, l.pkg, l.carrier, l.tracking,
+               l.weight == null ? '' : String(l.weight).replace('.', ','), l.items]));
+  const csv = '﻿' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+  a.download = `rofru-scan-protokoll_${isoDay(r.from)}_${isoDay(r.to)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function viewEinstellungen(){
+  const st = S.settings;
+  return `<div class="form">
+    <label>Kunde</label><input type="text" data-set="customer" value="${esc(st.customer)}">
+    <label>Gewichtsgrenze je Paket (kg)</label><input type="number" min="1" step="0.5" data-set="limitKg" value="${st.limitKg}">
+    <div class="hint">Billbee liefert das Bestellgewicht. Liegt es über der Grenze, erzeugt die App mehrere Labels mit gleichem Gewicht. Beispiel 21 kg: 33,6 kg → 2 Pakete à 16,8 kg.</div>
+    <label>Labeldruck am Scan-Platz</label>
+    <select data-set="printMode">
+      <option value="preview" ${st.printMode === 'preview' ? 'selected' : ''}>Nur Vorschau am Bildschirm (Demo)</option>
+      <option value="dialog" ${st.printMode === 'dialog' ? 'selected' : ''}>Direkt Druckdialog öffnen</option>
+    </select>
+    <div class="hint">Später druckt der Scan-Platz über Zebra Browser Print ohne Druckdialog auf den Etikettendrucker.</div>
+    <div class="bar" style="margin-top:18px"><button data-act="reset">Demo zurücksetzen</button></div>
+    <div class="hint">Demo-Version: Alle Daten sind erfunden und liegen nur in diesem Browser. Es besteht keine Verbindung zu Billbee, Labels sind ungültige Muster.</div>
+  </div>`;
+}
+
+// ---------- Rendern & Ereignisse ----------
+function view(){ return (location.hash || '#buero').slice(1); }
+function render(){
+  const v = view();
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  $('#cust').textContent = 'Kunde: ' + S.settings.customer + ' · Grenze ' + String(S.settings.limitKg).replace('.', ',') + ' kg';
+  const app = $('#app');
+  if (v === 'scan') app.innerHTML = viewScan();
+  else if (v === 'protokoll') app.innerHTML = viewProtokoll();
+  else if (v === 'einstellungen') app.innerHTML = viewEinstellungen();
+  else app.innerHTML = viewBuero();
+  if (v === 'scan') { const i = $('#scanin'); if (i) i.focus(); }
+}
+window.addEventListener('hashchange', render);
+
+document.addEventListener('submit', e => {
+  if (e.target.id === 'scanform') { e.preventDefault(); const v = $('#scanin').value; $('#scanin').value = ''; handleScan(v); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) {
+    if (view() === 'scan' && !e.target.closest('input,select,button,summary,details')) { const i = $('#scanin'); if (i) i.focus(); }
+    return;
+  }
+  const id = b.dataset.id;
+  switch (b.dataset.act) {
+    case 'print-new': printLS(S.orders.filter(isNew)); break;
+    case 'print-one': { const o = S.orders.find(x => x.no === id); if (o) printLS([o]); break; }
+    case 'handover': printHandover(); break;
+    case 'demo-add': {
+      const skus = ['SES-K6', 'SES-K12', 'SES-BIB5', 'SES-PROBE'];
+      for (let k = 0; k < 3; k++) {
+        const items = [[skus[Math.floor(Math.random() * 4)], 1 + Math.floor(Math.random() * 4)]];
+        S.orders.push(makeOrder(S.nextNo++, Date.now(), Math.random() < .5 ? 'DHL' : 'UPS', 'bezahlt', items, '', [], Math.floor(Math.random() * 8)));
+      }
+      save(); render(); break;
+    }
+    case 'dsv-done': {
+      const o = S.orders.find(x => x.no === id), inp = document.getElementById('dsv-' + id);
+      const val = inp ? inp.value.trim() : '';
+      if (!o) break;
+      if (!val) { inp && inp.focus(); inp && (inp.style.borderColor = 'var(--red)'); break; }
+      o.dsv = val; o.dsvAt = Date.now(); o.status = 'versendet'; logEntry('dsv', o); save(); render(); break;
+    }
+    case 'scan-demo': { T.last = {code:'', at:0}; handleScan($('#demo-sel').value); break; }
+    case 'cmd': { T.last = {code:'', at:0}; handleScan(id); break; }
+    case 'print-labels': if (T.labels.length) doPrint(T.labels.map(l => l.html).join(''), 'label'); break;
+    case 'print-cmds': printCommands(); break;
+    case 'range': {
+      const f = $('#r-from').value, t = $('#r-to').value;
+      if (f && t) T.range = {from:new Date(f + 'T00:00').getTime(), to:new Date(t + 'T00:00').getTime()};
+      render(); break;
+    }
+    case 'export-csv': exportCSV(); break;
+    case 'reset':
+      if (confirm('Alle Demo-Daten und das Protokoll zurücksetzen?')) { S = initState(); T.labels = []; T.recent = []; T.pending = null; T.armed = null; setPanel('idle', 'Bereit', 'Lieferschein scannen', ''); save(); render(); }
+      break;
+  }
+});
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.set;
+  if (!k) return;
+  let v = e.target.value;
+  if (k === 'limitKg') { v = parseFloat(String(v).replace(',', '.')); if (!(v > 0)) return; }
+  S.settings[k] = v; save(); render();
+});
+// Fokus am Scan-Platz halten (Scanner tippt wie eine Tastatur)
+setInterval(() => {
+  if (view() === 'scan' && document.activeElement === document.body) { const i = $('#scanin'); if (i) i.focus(); }
+}, 1000);
+
+render();
+</script>
+</body>
+</html>
