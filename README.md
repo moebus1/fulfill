@@ -6,7 +6,8 @@ Fulfillment-App der Rodacher Fruchtsäfte GmbH: Lieferscheine im Büro drucken, 
 
 ## Stand: Demo-Version
 
-- Eine einzige Datei: `index.html`. Im Browser öffnen, fertig.
+- `index.html` im Browser öffnen, fertig (kein Build, kein Server nötig).
+- Der Barcode auf dem Muster-Lieferschein enthält die Billbee-ID, wie in der Billbee-Vorlage von SESES.
 - Alle Bestellungen sind erfundene Testdaten für den Kunden SESES.
 - Daten liegen nur im Browser (localStorage). Es gibt noch keine Verbindung zu Billbee oder Supabase.
 - Der Lieferschein ist ein Muster. Im Echtbetrieb druckt die App den Original-Lieferschein aus Billbee unverändert, ohne Hinweise oder Vermerke; Hinweise erscheinen nur in der App und auf dem internen Trennblatt.
@@ -19,11 +20,22 @@ Fulfillment-App der Rodacher Fruchtsäfte GmbH: Lieferscheine im Büro drucken, 
 | Büro | Listen Neu / Im Fulfillment / Spedition offen / Heute versendet; Lieferscheindruck in Stapeln (Normal, Mit Hinweis, Palette, Klären) mit internem Trennblatt; Übergabeliste |
 | Scan-Platz | Lieferschein scannen → Label; Hinweise bestätigen; Mehrpaket nach Gewichtsgrenze; Steuer-Barcodes PALETTE, STORNO, ABBRUCH |
 | Protokoll | Artikel, Bestellungen, Pakete, Paletten je Zeitraum; Export als CSV |
-| Einstellungen | Kunde, Gewichtsgrenze (Standard 21 kg), Druckmodus, Demo zurücksetzen |
+| Einstellungen | je Kunde: Name, Gewichtsgrenze (Standard 21 kg), Palettenkennzeichen; je Gerät: Druckmodus; Demo zurücksetzen |
+
+## Aufbau
+
+Siehe Tabelle in `CLAUDE.md` („Stand“). Kurz: Oberfläche, Fachlogik und Datenzugriff sind getrennt; die Oberfläche spricht nur über `js/data/schnittstelle.js` mit Daten. Tests: `npm test`.
+
+## Supabase einrichten
+
+1. Supabase-Dashboard → **SQL Editor** → New query → Inhalt von `supabase/migrations/20261211000000_grundgeruest.sql` einfügen → **Run**.
+2. **Authentication**: Selbstregistrierung ausschalten, unter **Users** Benutzer für Büro und Scan-Platz anlegen (Auto Confirm).
+3. **Settings → API Keys**: Projekt-URL und Publishable Key in `js/config.js` eintragen. Beide dürfen öffentlich sein; nie den Secret Key oder Passwörter eintragen.
+4. App öffnen und anmelden. Bestellungen sind bis zur Billbee-Anbindung weiter erfundene Demo-Bestellungen.
 
 ## Nächste Schritte
 
 1. Demo am Büro-PC und am Scan-PC mit Scanner testen.
-2. Supabase-Projekt (Region Frankfurt) anbinden.
+2. Supabase anbinden: Code fertig, Einrichtung siehe oben.
 3. Billbee-API anbinden: erst lesend, dann Status und Lieferschein, zuletzt Labels.
 4. Zebra Browser Print für den Labeldruck ohne Druckdialog.

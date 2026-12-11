@@ -1,0 +1,168 @@
+/* RoFru Scan – Ansichten (Büro, Scan-Platz, Protokoll, Einstellungen).
+   Reine HTML-Erzeugung aus dem Zwischenstand der App (ctx). Kein Datenzugriff, keine Ereignisse. */
+(function (RS) {
+  'use strict';
+  const {esc, fmtKg, fmtDT, isToday, isoDay, age} = RS.util;
+  const L = RS.logic;
+
+  const chips = (o, cust) => L.flags(o, cust).map(([c, t]) => `<span class="chip ${c}">${esc(t)}</span>`).join('');
+
+  function orderCells(o, cust) {
+    return `<td class="nowrap"><b>${esc(o.no)}</b><div class="muted">${esc(L.STATUS[o.status])}</div></td>
+      <td class="nowrap">${fmtDT(o.created)}</td>
+      <td>${esc(o.rcpt.name)}<div class="muted">${esc(o.rcpt.zip)} ${esc(o.rcpt.city)}</div></td>
+      <td>${o.items.map(i => `${i.qty} × ${esc(i.name)}`).join('<br>')}</td>
+      <td class="nowrap">${fmtKg(o.weightKg)}</td>
+      <td>${esc(o.carrier)}</td>
+      <td>${chips(o, cust)}${o.note ? `<div class="note">${esc(o.note)}</div>` : ''}</td>`;
+  }
+  const HEAD = '<th>Bestellung</th><th>Eingang</th><th>Empfänger</th><th>Artikel</th><th>Gewicht</th><th>Versand</th><th>Vermerke</th>';
+
+  // Büro: Listen, Lieferscheindruck, Übergabeliste
+  function buero(ctx) {
+    const cust = ctx.cust, mine = ctx.orders.filter(o => o.customerId === cust.id);
+    const neu = mine.filter(L.isNew);
+    const inArb = mine.filter(o => o.status === 'fulfillment' && !o.spedition);
+    const sped = mine.filter(o => o.spedition && o.status !== 'versendet');
+    const today = mine.filter(o => o.status === 'versendet' && (isToday(o.shippedAt) || isToday(o.dsvAt)));
+    let pk = 0; const byCar = {};
+    mine.forEach(o => L.activeShip(o).forEach(s => { if (isToday(s.at)) { pk++; byCar[s.carrier] = (byCar[s.carrier] || 0) + 1; } }));
+    const pal = mine.filter(o => isToday(o.paletteAt)).length;
+    const table = (list, extraHead, extraCell) => list.length
+      ? `<table><thead><tr>${HEAD}${extraHead}</tr></thead><tbody>${list.map(o => `<tr>${orderCells(o, cust)}${extraCell(o)}</tr>`).join('')}</tbody></table>`
+      : '<div class="empty">Keine Bestellungen.</div>';
+    const stackHint = L.groupStacks(neu, () => cust).map(g => `${g.stack.title} (${g.orders.length})`).join(' · ');
+    return `
+    <div class="kpis">
+      <div class="kpi"><b>${neu.length}</b><span>Neu</span></div>
+      <div class="kpi"><b>${inArb.length}</b><span>Im Fulfillment</span></div>
+      <div class="kpi"><b>${sped.length}</b><span>Spedition offen</span></div>
+      <div class="kpi"><b>${today.length}</b><span>Heute versendet (Bestellungen)</span></div>
+      <div class="kpi"><b>${pk}</b><span>Pakete heute ${Object.keys(byCar).sort().map(c => `· ${esc(c)} ${byCar[c]}`).join(' ')}</span></div>
+      <div class="kpi"><b>${pal}</b><span>Paletten heute</span></div>
+    </div>
+    <div class="bar">
+      <button class="primary" data-act="print-new" ${neu.length ? '' : 'disabled'}>Neue Lieferscheine drucken (${neu.length})</button>
+      <button data-act="handover">Übergabeliste drucken</button>
+      ${ctx.canAddDemo ? '<button data-act="demo-add">Demo: 3 neue Bestellungen erzeugen</button>' : ''}
+    </div>
+    ${neu.length ? `<div class="hint" style="margin-top:-6px">Druckreihenfolge: ${stackHint} – jeder Stapel mit internem Trennblatt.</div>` : ''}
+    <h2>Neu <span class="n">– noch kein Lieferschein gedruckt</span></h2>
+    ${table(neu, '<th></th>', o => `<td><button class="small" data-act="print-one" data-id="${esc(o.id)}">LS drucken</button></td>`)}
+    <h2>Im Fulfillment <span class="n">– Lieferschein gedruckt, noch nicht versendet</span></h2>
+    ${table(inArb, '<th>Gedruckt</th><th></th>', o => `<td class="nowrap">${o.printedAt ? age(o.printedAt) : '–'}</td><td><button class="small" data-act="print-one" data-id="${esc(o.id)}">Nachdrucken</button></td>`)}
+    <h2>Spedition offen <span class="n">– DSV-Auftrag anlegen, dann Sendungsnummer eintragen</span></h2>
+    ${table(sped, '<th>DSV-Sendungsnummer</th>', o => `<td class="nowrap"><input type="text" id="dsv-${esc(o.id)}" placeholder="Sendungsnr." size="14"> <button class="small" data-act="dsv-done" data-id="${esc(o.id)}">Versendet</button></td>`)}
+    <h2>Heute versendet</h2>
+    ${today.length ? `<table><thead><tr><th>Bestellung</th><th>Empfänger</th><th>Versand</th><th>Sendungsnummern</th><th>Zeit</th></tr></thead><tbody>${
+      today.map(o => `<tr><td><b>${esc(o.no)}</b></td><td>${esc(o.rcpt.name)}</td>
+        <td>${o.dsv ? 'Spedition (DSV)' : `${esc(o.carrier)} · ${L.activeShip(o).length} Paket(e)`}</td>
+        <td>${o.dsv ? esc(o.dsv) : L.activeShip(o).map(s => esc(s.tracking)).join('<br>')}</td>
+        <td class="nowrap">${fmtDT(o.dsvAt || o.shippedAt)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Heute noch nichts versendet.</div>'}
+    `;
+  }
+
+  // Scan-Platz: großes Farbfeld, Eingabe für den Scanner, letzte Scans, Labels
+  function scan(ctx) {
+    const st = ctx.scan, p = st.panel;
+    const armed = st.armed ? `<div class="chip ${st.armed === 'PALETTE' ? 'blue' : 'orange'}" style="font-size:14px;margin-top:8px">Modus aktiv: ${st.armed}</div>` : '';
+    const preview = ctx.device.printMode === 'preview';
+    const labels = st.labels.filter(l => l.doc.kind === 'html');
+    return `
+    <div class="panel s-${p.cls}"><div class="t">${p.t}</div><div class="s">${p.s}</div>${p.d ? `<div class="d">${p.d}</div>` : ''}</div>
+    ${armed}
+    <form id="scanform" autocomplete="off"><input id="scanin" type="text" placeholder="${st.busy ? 'Bitte warten …' : 'Lieferschein scannen …'}" autocomplete="off"></form>
+    <div class="cols">
+      <div><h2>Letzte Scans</h2>${st.recent.length ? `<ul class="recent">${st.recent.map(r => `<li class="${r.cls}"><b>${esc(r.code)}</b> · ${esc(r.text)} <span class="muted">${new Date(r.at).toLocaleTimeString('de-DE')}</span></li>`).join('')}</ul>` : '<div class="empty">Noch nichts gescannt.</div>'}</div>
+      <div><h2>Labels ${preview ? '(Vorschau)' : ''}</h2>
+        ${labels.length ? `<div class="labels">${labels.map(l => `<div class="lwrap">${l.doc.html}</div>`).join('')}</div>
+        <div class="bar"><button data-act="print-labels">Labels drucken</button></div>` : '<div class="empty">Nach dem Scan erscheinen hier die Labels.</div>'}
+      </div>
+    </div>
+    ${ctx.demo ? demoTools(ctx) : ''}`;
+  }
+  function demoTools(ctx) {
+    return `<details class="demo-tools"><summary>Demo-Werkzeuge (ohne Scanner testen)</summary>
+      <div class="row">
+        <select id="demo-sel">${ctx.orders.map(o => { const c = ctx.custOf(o); return `<option value="${esc(o.id)}">${esc(o.no)} · ${esc(L.STATUS[o.status])} · ${esc(o.rcpt.name)}${L.flags(o, c).length ? ' · ' + L.flags(o, c).map(f => f[1]).join(', ') : ''}</option>`; }).join('')}</select>
+        <button data-act="scan-demo">Scannen</button>
+      </div>
+      <div class="row">
+        <button data-act="cmd" data-id="CMD-PALETTE">PALETTE scannen</button>
+        <button data-act="cmd" data-id="CMD-STORNO">STORNO scannen</button>
+        <button data-act="cmd" data-id="CMD-ABBRUCH">ABBRUCH scannen</button>
+        <button data-act="print-cmds">Steuer-Barcodes drucken</button>
+      </div>
+      <div class="hint">Der Barcode auf dem Lieferschein enthält die Billbee-ID. Gleicher Code zweimal innerhalb von 1,5 Sekunden zählt als versehentlicher Doppelscan und wird ignoriert. Zum Bestätigen also kurz warten und erneut scannen.</div>
+    </details>`;
+  }
+
+  // Protokoll und Auswertung je Kunde und Zeitraum
+  const TYPE = {paket:'Paket', palette:'Palette', storno:'Storno', dsv:'DSV versendet'};
+  function protokoll(ctx) {
+    const r = ctx.range, log = ctx.log.filter(l => l.customerId === ctx.cust.id);
+    const st = L.stats(log, r.from, r.to + 864e5);
+    const rows = log.slice().reverse();
+    return `
+    <div class="row">Zeitraum <input type="date" id="r-from" value="${isoDay(r.from)}"> bis <input type="date" id="r-to" value="${isoDay(r.to)}">
+      <button data-act="range">Anzeigen</button> <button data-act="export-csv">Export CSV (Excel)</button></div>
+    <div class="kpis">
+      <div class="kpi"><b>${st.art}</b><span>Artikel gepackt</span></div>
+      <div class="kpi"><b>${st.orders}</b><span>Bestellungen</span></div>
+      <div class="kpi"><b>${st.pk}</b><span>Pakete ${Object.keys(st.byCar).sort().map(c => `· ${esc(c)} ${st.byCar[c]}`).join(' ')}</span></div>
+      <div class="kpi"><b>${st.pal}</b><span>Paletten</span></div>
+    </div>
+    <h2>Protokoll <span class="n">(${rows.length} Einträge)</span></h2>
+    ${rows.length ? `<table><thead><tr><th>Zeit</th><th>Kunde</th><th>Bestellung</th><th>Art</th><th>Paket</th><th>Versand</th><th>Sendungsnummer</th><th>Gewicht</th><th>Artikel</th></tr></thead><tbody>${
+      rows.slice(0, 400).map(l => `<tr><td class="nowrap">${fmtDT(l.at)}</td><td>${esc(l.customer)}</td><td>${esc(l.no)}</td><td>${esc(TYPE[l.type] || l.type)}</td><td>${esc(l.pkg)}</td><td>${esc(l.carrier)}</td><td>${esc(l.tracking)}</td><td class="nowrap">${fmtKg(l.weightKg)}</td><td>${l.items}</td></tr>`).join('')
+    }</tbody></table>` : '<div class="empty">Im Zeitraum gibt es keine Einträge.</div>'}
+    <div class="hint">Artikel und Bestellungen zählen jede Bestellung, die im Zeitraum ein Paket oder eine Palette bekommen hat. Stornierte Labels zählen nicht.</div>`;
+  }
+  function csvRows(log) {
+    const rows = [['Zeitpunkt','Kunde','Bestellung','Billbee-ID','Art','Paket','Versand','Sendungsnummer','Gewicht kg','Artikel']];
+    log.forEach(l => rows.push([new Date(l.at).toLocaleString('de-DE'), l.customer, l.no, l.orderId, TYPE[l.type] || l.type, l.pkg, l.carrier, l.tracking,
+                                l.weightKg == null ? '' : String(l.weightKg).replace('.', ','), l.items]));
+    return rows;
+  }
+
+  // Einstellungen: je Kunde (später in Supabase) und je Gerät (bleibt im Browser)
+  function einstellungen(ctx) {
+    const c = ctx.cust, d = ctx.device;
+    return `<div class="form">
+      <h2 style="margin-top:0">Kunde ${esc(c.name)}</h2>
+      <label>Name</label><input type="text" data-cust="name" value="${esc(c.name)}">
+      <label>Gewichtsgrenze je Paket (kg)</label><input type="number" min="1" step="0.5" data-cust="limitKg" value="${c.limitKg}">
+      <div class="hint">Billbee liefert das Bestellgewicht. Liegt es über der Grenze, erzeugt die App mehrere Labels mit gleichem Gewicht. Beispiel 21 kg: 33,6 kg → 2 Pakete à 16,8 kg.</div>
+      <label>Palette: Billbee-Tag</label><input type="text" data-cust="paletteTag" value="${esc(c.paletteTag)}">
+      <label>Palette: Kennzeichen in der Notiz</label><input type="text" data-cust="paletteMarker" value="${esc(c.paletteMarker)}">
+      <div class="hint">Steht „Palette“ nur im Freitext, warnt die App, entscheidet aber nicht selbst.</div>
+      <h2>Dieses Gerät</h2>
+      <label>Labeldruck am Scan-Platz</label>
+      <select data-dev="printMode">
+        <option value="preview" ${d.printMode === 'preview' ? 'selected' : ''}>Nur Vorschau am Bildschirm</option>
+        <option value="dialog" ${d.printMode === 'dialog' ? 'selected' : ''}>Direkt Druckdialog öffnen</option>
+      </select>
+      <div class="hint">Später druckt der Scan-Platz über Zebra Browser Print ohne Druckdialog auf den Etikettendrucker.</div>
+      <h2>Verbindung</h2>
+      <div>Datenquelle: <b>${esc(ctx.source)}</b></div>
+      ${ctx.user ? `<div style="margin-top:6px">Angemeldet als <b>${esc(ctx.user)}</b></div><div class="bar"><button data-act="logout">Abmelden</button></div>` : ''}
+      ${ctx.canReset ? `<div class="bar" style="margin-top:18px"><button data-act="reset">Demo zurücksetzen</button></div>
+      <div class="hint">Demo-Version: Alle Daten sind erfunden und liegen nur in diesem Browser. Es besteht keine Verbindung zu Billbee, Labels sind ungültige Muster.</div>` : ''}
+      ${ctx.demo && !ctx.canReset ? '<div class="hint">Bestellungen sind noch erfunden (Demo), bis Billbee angebunden ist. Labels sind ungültige Muster.</div>' : ''}
+    </div>`;
+  }
+
+  // Anmeldung (nur mit Supabase)
+  function login(ctx) {
+    const l = ctx.login || {};
+    return `<form id="loginform" class="form" autocomplete="on" style="max-width:420px;margin:40px auto">
+      <h2 style="margin-top:0">Anmelden</h2>
+      <label for="login-email">E-Mail</label><input id="login-email" type="email" autocomplete="username" value="${esc(l.email || '')}" style="width:100%">
+      <label for="login-pw">Passwort</label><input id="login-pw" type="password" autocomplete="current-password" style="width:100%">
+      ${l.error ? `<div class="chip red" style="font-size:14px;margin-top:12px">${esc(l.error)}</div>` : ''}
+      <div class="bar" style="margin-top:18px"><button class="primary" type="submit" ${l.busy ? 'disabled' : ''}>${l.busy ? 'Bitte warten …' : 'Anmelden'}</button></div>
+    </form>`;
+  }
+
+  RS.views = {buero, scan, protokoll, einstellungen, login, csvRows};
+})(globalThis.RS = globalThis.RS || {});

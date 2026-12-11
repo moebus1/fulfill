@@ -1,0 +1,14 @@
+/* RoFru Scan – Konfiguration.
+   Ohne Supabase-Angaben läuft die App als reine Demo (alles nur in diesem Browser).
+
+   Hier stehen nur Angaben, die öffentlich sein dürfen: die Projekt-URL und der Publishable Key
+   (Supabase-Dashboard → Settings → API Keys). Der Zugriff auf Daten ist trotzdem nur nach Anmeldung
+   möglich (Row Level Security). Niemals hier eintragen: Secret Key, Passwörter, Billbee-Zugangsdaten. */
+(function (RS) {
+  'use strict';
+  RS.config = {
+    supabaseUrl: 'https://hlhoybmqixhokxphpujs.supabase.co',
+    supabaseKey: 'sb_publishable_o7HfkJBd5P11nQy_5gny6Q_5JTUZFLK',  // Publishable Key (öffentlich)
+    bestellquelle: 'demo'   // 'demo' = erfundene Bestellungen; später 'billbee' (Edge Function)
+  };
+})(globalThis.RS = globalThis.RS || {});
