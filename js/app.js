@@ -1,5 +1,6 @@
-/* RoFru Scan – Start, Zwischenstand, Ereignisse.
-   Hier wird festgelegt, welcher Datenzugriff benutzt wird (heute: Demo). */
+/* RoFru Scan – Start, Anmeldung, Zwischenstand, Ereignisse.
+   Hier wird festgelegt, welcher Datenzugriff benutzt wird (js/config.js):
+   ohne Supabase-Angaben die reine Demo, sonst Supabase mit Anmeldung. */
 (function (RS) {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -7,8 +8,18 @@
   const L = RS.logic;
 
   // ---------- Datenzugriff wählen ----------
-  // Später: RS.data.createApiDataSource({supabaseUrl, anonKey}) – Oberfläche bleibt gleich.
-  const ds = RS.data.check(RS.data.createDemoDataSource(window.localStorage));
+  const cfg = RS.config || {};
+  const useSupabase = !!(cfg.supabaseUrl && cfg.supabaseKey);
+  let client = null, ds = null, station = null, user = null;
+
+  function createQuelle() {
+    if (cfg.bestellquelle === 'demo' || !cfg.bestellquelle) return RS.data.createDemoQuelle(window.localStorage);
+    throw new Error('Bestellquelle „' + cfg.bestellquelle + '“ ist noch nicht eingebaut.');
+  }
+  function createDataSource() {
+    if (!useSupabase) return RS.data.check(RS.data.createDemoDataSource(window.localStorage));
+    return RS.data.check(RS.data.createSupabaseDataSource({client, quelle: createQuelle()}));
+  }
 
   // ---------- Geräte-Einstellungen (nur dieser Browser) ----------
   const DEV_KEY = 'rofruscan_geraet';
@@ -17,7 +28,7 @@
   const saveDevice = () => { try { localStorage.setItem(DEV_KEY, JSON.stringify(device)); } catch (e) {} };
 
   // ---------- Zwischenstand ----------
-  const ctx = {demo: !!ds.demo, device, customers: [], orders: [], log: [], cust: null, range: null, scan: null,
+  const ctx = {demo: false, canAddDemo: false, canReset: false, source: '', user: null, login: null, device, customers: [], orders: [], log: [], cust: null, range: null, scan: null,
                custOf: o => customerOf(o.customerId)};
   function customerOf(id) { return L.withDefaults(ctx.customers.find(c => c.id === id) || {id, name: id}); }
 
@@ -25,6 +36,7 @@
   ctx.range = defaultRange();
 
   async function refresh() {
+    if (!ds) return;
     const [customers, orders, log] = await Promise.all([ds.getCustomers(), ds.listOrders(), ds.listLog(ctx.range.from, ctx.range.to + 864e5)]);
     ctx.customers = customers; ctx.orders = orders; ctx.log = log;
     if (!customers.some(c => c.id === device.customerId)) { device.customerId = customers.length ? customers[0].id : null; saveDevice(); }
@@ -51,14 +63,44 @@
     } catch (e) {}
   }
 
-  // ---------- Scan-Platz ----------
-  const station = RS.scan.createScanStation({
-    ds, beep,
-    customerOf,
-    onChange: () => { refreshAndRender(); },
-    printLabels: docs => { if (device.printMode === 'dialog' && docs.length) RS.print.printDocs(docs, 'label'); }
-  });
-  ctx.scan = station.state;
+  // ---------- Start mit Datenzugriff und Scan-Platz ----------
+  function startWith(dataSource) {
+    ds = dataSource;
+    Object.assign(ctx, {demo: !!ds.demo, canAddDemo: typeof ds.addDemoOrders === 'function',
+                        canReset: typeof ds.reset === 'function', source: ds.label || ''});
+    station = RS.scan.createScanStation({
+      ds, beep,
+      customerOf,
+      onChange: () => { refreshAndRender(); },
+      printLabels: docs => { if (device.printMode === 'dialog' && docs.length) RS.print.printDocs(docs, 'label'); }
+    });
+    ctx.scan = station.state;
+  }
+  function stop() { ds = null; station = null; ctx.scan = null; ctx.customers = []; ctx.orders = []; ctx.log = []; ctx.cust = null; }
+
+  // ---------- Anmeldung (nur mit Supabase) ----------
+  async function boot() {
+    if (!useSupabase) { startWith(createDataSource()); return refreshAndRender(); }
+    if (!window.supabase || !window.supabase.createClient) {
+      $('#app').innerHTML = '<div class="empty">Supabase-Bibliothek konnte nicht geladen werden.</div>'; return;
+    }
+    client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
+    client.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') { user = null; ctx.user = null; stop(); render(); }
+      else if (session) { user = session.user; ctx.user = user.email; }
+    });
+    const {data} = await client.auth.getSession();
+    if (data && data.session) { user = data.session.user; ctx.user = user.email; startWith(createDataSource()); }
+    refreshAndRender();
+  }
+  async function login(email, password) {
+    ctx.login = {email, error: '', busy: true}; render();
+    const {data, error} = await client.auth.signInWithPassword({email, password});
+    if (error) { ctx.login = {email, error: 'Anmeldung fehlgeschlagen. E-Mail und Passwort prüfen.', busy: false}; return render(); }
+    user = data.user; ctx.user = user.email; ctx.login = null;
+    startWith(createDataSource());
+    refreshAndRender();
+  }
 
   // ---------- Anzeige ----------
   const view = () => (location.hash || '#buero').slice(1);
@@ -66,6 +108,7 @@
     const v = view();
     document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
     $('.demo').style.display = ctx.demo ? '' : 'none';
+    if (!ds) { $('#cust').innerHTML = ''; $('#app').innerHTML = RS.views.login(ctx); const e = $('#login-email'); if (e && !e.value) e.focus(); return; }
     const c = ctx.cust;
     $('#cust').innerHTML = c ? (ctx.customers.length > 1
       ? `Kunde: <select id="cust-sel">${ctx.customers.map(x => `<option value="${RS.util.esc(x.id)}" ${x.id === c.id ? 'selected' : ''}>${RS.util.esc(x.name)}</option>`).join('')}</select>`
@@ -93,7 +136,7 @@
       for (const o of L.sortForPrint(list)) html += RS.print.docHTML(await ds.getDeliveryNote(o));
     }
     RS.print.printHTML(html, 'a4');
-    await ds.markPrinted(list.map(o => o.id));
+    await ds.markPrinted(list);
   }
   function printHandover() {
     const ships = [];
@@ -104,7 +147,9 @@
   async function setDsv(id) {
     const inp = document.getElementById('dsv-' + id), val = inp ? inp.value.trim() : '';
     if (!val) { if (inp) { inp.focus(); inp.style.borderColor = 'var(--red)'; } return; }
-    const o = await ds.setDsv(id, val), c = customerOf(o.customerId);
+    const cur = ctx.orders.find(x => x.id === id && x.customerId === ctx.cust.id);
+    if (!cur) return;
+    const o = await ds.setDsv(cur, val), c = customerOf(o.customerId);
     await ds.addLog({at: Date.now(), customerId: o.customerId, customer: c.name, orderId: o.id, no: o.no, type: 'dsv',
                      pkg: '', carrier: 'Spedition', tracking: val, weightKg: o.weightKg, items: L.qtySum(o)});
   }
@@ -122,7 +167,7 @@
     const id = b.dataset.id;
     switch (b.dataset.act) {
       case 'print-new': await printDeliveryNotes(ctx.orders.filter(o => o.customerId === ctx.cust.id && L.isNew(o)), true); break;
-      case 'print-one': { const o = ctx.orders.find(x => x.id === id); if (o) await printDeliveryNotes([o], false); break; }
+      case 'print-one': { const o = ctx.orders.find(x => x.id === id && x.customerId === ctx.cust.id); if (o) await printDeliveryNotes([o], false); break; }
       case 'handover': printHandover(); return;
       case 'demo-add': await ds.addDemoOrders(3); break;
       case 'dsv-done': await setDsv(id); break;
@@ -137,8 +182,9 @@
       }
       case 'export-csv': await exportCSV(); return;
       case 'reset':
-        if (!confirm('Alle Demo-Daten und das Protokoll zurücksetzen?')) return;
+        if (!ds.reset || !confirm('Alle Demo-Daten und das Protokoll zurücksetzen?')) return;
         await ds.reset(); station.reset(); break;
+      case 'logout': await client.auth.signOut(); return;
       default: return;
     }
     await refreshAndRender();
@@ -146,7 +192,12 @@
 
   window.addEventListener('hashchange', refreshAndRender);
   document.addEventListener('submit', e => {
-    if (e.target.id !== 'scanform') return;
+    if (e.target.id === 'loginform') {
+      e.preventDefault();
+      login($('#login-email').value.trim(), $('#login-pw').value).catch(showError);
+      return;
+    }
+    if (e.target.id !== 'scanform' || !station) return;
     e.preventDefault();
     const v = $('#scanin').value; $('#scanin').value = '';
     station.handleScan(v);
@@ -175,5 +226,5 @@
     if (view() === 'scan' && document.activeElement === document.body) { const i = $('#scanin'); if (i) i.focus(); }
   }, 1000);
 
-  refreshAndRender();
+  boot().catch(showError);
 })(globalThis.RS = globalThis.RS || {});

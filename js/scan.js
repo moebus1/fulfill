@@ -96,7 +96,7 @@
         const act = L.activeShip(o);
         if (!act.length) { panel('red', 'Nichts zu stornieren', `${tag} hat kein aktives Label`, '', 'err'); return recent(o.no, 'red', 'Storno: kein Label'); }
         const s = act[act.length - 1];
-        o = await deps.ds.cancelLabel(o.id, s.tracking);
+        o = await deps.ds.cancelLabel(o, s.tracking);
         await log('storno', o, cust, s);
         const left = L.activeShip(o).length;
         state.labels = state.labels.filter(l => l.tracking !== s.tracking);
@@ -109,7 +109,7 @@
         if (o.dsv) { panel('blue', 'Bereits per Spedition versendet', `${tag} · DSV ${esc(o.dsv)}`, '', 'info'); return recent(o.no, 'blue', 'Spedition, bereits versendet'); }
         if (L.activeShip(o).length) { panel('red', 'Hat schon Paketlabels', `${tag}: erst mit STORNO die Labels stornieren, dann PALETTE`, '', 'err'); return recent(o.no, 'red', 'Palette nicht möglich'); }
         const first = !o.spedition;
-        if (first) { o = await deps.ds.setPalette(o.id); await log('palette', o, cust); }
+        if (first) { o = await deps.ds.setPalette(o); await log('palette', o, cust); }
         panel('blue', 'Palette – kein Label', `${tag} steht im Büro unter „Spedition offen“`,
           (armed === 'PALETTE' ? 'Am Packplatz auf Palette umgestellt.' : (first ? 'Vom Kunden als Palette gekennzeichnet.' : 'War schon erfasst.')) + (o.note ? '<br>Hinweis: ' + esc(o.note) : ''), 'info');
         return recent(o.no, 'blue', 'Palette');
@@ -123,7 +123,7 @@
 
       // Hinweis muss bestätigt werden (erneuter Scan innerhalb 60 s)
       if (o.note && !o.ack && o.status !== 'versendet') {
-        if (state.pending && state.pending.type === 'note' && state.pending.id === o.id) { state.pending = null; o = await deps.ds.ackNote(o.id); }
+        if (state.pending && state.pending.type === 'note' && state.pending.id === o.id) { state.pending = null; o = await deps.ds.ackNote(o); }
         else {
           state.pending = {type: 'note', id: o.id, until: t + L.NOTE_CONFIRM_MS};
           panel('yellow', 'Hinweis beachten', esc(o.note), 'Gelesen? Lieferschein erneut scannen, dann kommt das Label.' + (L.paletteWarn(o, cust) ? '<br><b>Palette erwähnt:</b> Falls Palette, zuerst ABBRUCH, dann PALETTE und Lieferschein scannen.' : ''), 'warn');
@@ -160,7 +160,7 @@
         if (made.length) showLabels(made);
         throw new Error(`${made.length} von ${n} Labels erstellt – ${err && err.message || err}`);
       }
-      await deps.ds.markShipped(o.id);
+      await deps.ds.markShipped(o);
       state.pending = null;
       showLabels(made);
       panel('green', n > 1 ? `${n} Labels gedruckt` : 'Label gedruckt',

@@ -18,12 +18,17 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 | `js/logic.js` | Fachlogik als reine Funktionen (Pakete, Palette, Stapel, Auswertung, CSV) |
 | `js/data/schnittstelle.js` | **Datenschnittstelle** und Datenmodell – einzige Verbindung der Oberfläche zu Daten |
 | `js/data/demo.js` | Demo-Umsetzung der Schnittstelle (localStorage, Muster-Lieferschein/-Label) |
+| `js/data/supabase.js` | Supabase-Umsetzung der Schnittstelle; Bestelldaten aus einer Bestellquelle |
+| `js/data/billbee-demo.js` | Demo-Bestellquelle (erfundene Bestellungen), bis die Edge Function `billbee` steht |
+| `js/config.js` | Supabase-URL und Publishable Key (öffentlich); leer = reine Demo |
+| `js/vendor/` | supabase-js 2.120.0 (fest eingebunden, MIT-Lizenz) |
+| `supabase/migrations/` | Tabellen, Rechte (RLS), erster Kunde – im SQL Editor ausführen |
 | `js/print.js` | Trennblatt, Übergabeliste, Steuer-Barcodes, Druckausgabe |
 | `js/scan.js` | Scan-Platz-Ablauf (Farben, Bestätigungen, Steuer-Barcodes) |
 | `js/views.js`, `js/app.js` | Ansichten; Start, Ereignisse, Wahl des Datenzugriffs |
 | `tests/` | `npm test` (Node, ohne Abhängigkeiten) |
 
-- Für Supabase/Billbee kommt eine zweite Umsetzung der Datenschnittstelle dazu; in `js/app.js` wird sie statt der Demo gewählt. Einstellungen je Kunde gehören zur Datenschnittstelle, Druckmodus und gewählter Kunde je Gerät bleiben im Browser.
+- Mit ausgefüllter `js/config.js` nutzt die App Supabase (Anmeldung per E-Mail/Passwort, Benutzer legt nur der Admin an). Bestelldaten kommen dann aus der Bestellquelle (`bestellquelle: 'demo'`, später `'billbee'`); in Supabase liegen nur App-Daten ohne Endkundenadressen. Einstellungen je Kunde liegen in der Tabelle `kunden`, Druckmodus und gewählter Kunde je Gerät bleiben im Browser.
 - Start mit **einem Kunden: SESES**. Weitere Kunden kommen später, die Architektur muss das von Anfang an erlauben.
 
 ## Zielarchitektur (wie die Zeiterfassung „rofruzeit“)

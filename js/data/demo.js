@@ -89,6 +89,12 @@
       <div class="lb-trk">${esc(s.tracking)}</div>
     </div>`;
   }
+  // zufällige neue Bestellung (Demo-Knopf „3 neue Bestellungen“)
+  function randomOrder(no) {
+    const skus = ['SES-K6', 'SES-K12', 'SES-BIB5', 'SES-PROBE'];
+    const items = [[skus[Math.floor(Math.random() * 4)], 1 + Math.floor(Math.random() * 4)]];
+    return makeOrder('seses', no, Date.now(), Math.random() < .5 ? 'DHL' : 'UPS', 'bezahlt', items, '', [], Math.floor(Math.random() * 8));
+  }
   const tracking = c => c === 'UPS' ? '1Z' + rnd(6, 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789') + rnd(10) : '0034' + rnd(16);
 
   // ---------- Umsetzung der Schnittstelle ----------
@@ -126,9 +132,9 @@
         return copy(hits);
       },
 
-      async markPrinted(ids) {
+      async markPrinted(orders) {
         const now = Date.now();
-        ids.forEach(id => { const o = order(id); if (L.isNew(o)) { o.status = 'fulfillment'; o.printedAt = now; } });
+        orders.forEach(x => { const o = order(x.id); if (L.isNew(o)) { o.status = 'fulfillment'; o.printedAt = now; } });
         save();
       },
 
@@ -142,10 +148,10 @@
         return {shipment: copy(s), label: {kind: 'html', html: labelHTML(so, s, caption || String(s.pkg), customer(so.customerId))}};
       },
 
-      async markShipped(id) { return change(id, o => { o.status = 'versendet'; o.shippedAt = Date.now(); }); },
+      async markShipped(x) { return change(x.id, o => { o.status = 'versendet'; o.shippedAt = Date.now(); }); },
 
-      async cancelLabel(id, trk) {
-        return change(id, o => {
+      async cancelLabel(x, trk) {
+        return change(x.id, o => {
           const s = o.shipments.find(x => x.tracking === trk && x.active);
           if (!s) throw new Error('Kein aktives Label ' + trk);
           s.active = false; s.cancelAt = Date.now();
@@ -153,24 +159,20 @@
         });
       },
 
-      async ackNote(id) { return change(id, o => { o.ack = true; }); },
+      async ackNote(x) { return change(x.id, o => { o.ack = true; }); },
 
-      async setPalette(id) {
-        return change(id, o => { o.spedition = true; o.paletteAt = Date.now(); if (o.status !== 'versendet') o.status = 'fulfillment'; });
+      async setPalette(x) {
+        return change(x.id, o => { o.spedition = true; o.paletteAt = Date.now(); if (o.status !== 'versendet') o.status = 'fulfillment'; });
       },
 
-      async setDsv(id, number) { return change(id, o => { o.dsv = number; o.dsvAt = Date.now(); o.status = 'versendet'; }); },
+      async setDsv(x, number) { return change(x.id, o => { o.dsv = number; o.dsvAt = Date.now(); o.status = 'versendet'; }); },
 
       async addLog(e) { S.log.push(copy(e)); save(); },
       async listLog(from, to) { return copy(S.log.filter(l => l.at >= from && l.at < to)); },
 
       // ---- nur Demo ----
       async addDemoOrders(n) {
-        const skus = ['SES-K6', 'SES-K12', 'SES-BIB5', 'SES-PROBE'];
-        for (let k = 0; k < n; k++) {
-          const items = [[skus[Math.floor(Math.random() * 4)], 1 + Math.floor(Math.random() * 4)]];
-          S.orders.push(makeOrder('seses', S.nextNo++, Date.now(), Math.random() < .5 ? 'DHL' : 'UPS', 'bezahlt', items, '', [], Math.floor(Math.random() * 8)));
-        }
+        for (let k = 0; k < n; k++) S.orders.push(randomOrder(S.nextNo++));
         save();
       },
       async reset() { S = initState(); save(); }
@@ -178,4 +180,6 @@
   }
 
   RS.data = Object.assign(RS.data || {}, {createDemoDataSource});
+  // Bausteine für die Demo-Bestellquelle (js/data/billbee-demo.js)
+  RS.demoDaten = {CUSTOMERS, demoOrders, randomOrder, deliveryNoteHTML, labelHTML, tracking, FIRST_NEW_NO: 10462};
 })(globalThis.RS = globalThis.RS || {});

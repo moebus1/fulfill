@@ -26,9 +26,16 @@ Fulfillment-App der Rodacher Fruchtsäfte GmbH: Lieferscheine im Büro drucken, 
 
 Siehe Tabelle in `CLAUDE.md` („Stand“). Kurz: Oberfläche, Fachlogik und Datenzugriff sind getrennt; die Oberfläche spricht nur über `js/data/schnittstelle.js` mit Daten. Tests: `npm test`.
 
+## Supabase einrichten
+
+1. Supabase-Dashboard → **SQL Editor** → New query → Inhalt von `supabase/migrations/20261211000000_grundgeruest.sql` einfügen → **Run**.
+2. **Authentication**: Selbstregistrierung ausschalten, unter **Users** Benutzer für Büro und Scan-Platz anlegen (Auto Confirm).
+3. **Settings → API Keys**: Projekt-URL und Publishable Key in `js/config.js` eintragen. Beide dürfen öffentlich sein; nie den Secret Key oder Passwörter eintragen.
+4. App öffnen und anmelden. Bestellungen sind bis zur Billbee-Anbindung weiter erfundene Demo-Bestellungen.
+
 ## Nächste Schritte
 
 1. Demo am Büro-PC und am Scan-PC mit Scanner testen.
-2. Supabase-Projekt (Region Frankfurt) anbinden.
+2. Supabase anbinden: Code fertig, Einrichtung siehe oben.
 3. Billbee-API anbinden: erst lesend, dann Status und Lieferschein, zuletzt Labels.
 4. Zebra Browser Print für den Labeldruck ohne Druckdialog.

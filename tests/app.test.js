@@ -2,8 +2,19 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-for (const f of ['util', 'logic', 'data/schnittstelle', 'data/demo', 'scan']) require('../js/' + f + '.js');
+for (const f of ['util', 'logic', 'data/schnittstelle', 'data/demo', 'data/billbee-demo', 'data/supabase', 'scan']) require('../js/' + f + '.js');
 const {logic: L, data, scan} = globalThis.RS;
+const {createFakeSupabase} = require('./fake-supabase.js');
+
+// Beide Umsetzungen der Datenschnittstelle laufen durch dieselben Scan-Tests
+const SOURCES = {
+  'Demo': () => ({ds: data.createDemoDataSource(null)}),
+  'Supabase + Demo-Bestellquelle': () => {
+    const client = createFakeSupabase({kunden: [{id: 'seses', name: 'SESES', farbe: '#2f6b3a', gewichtsgrenze_kg: '21.00',
+      palette_tag: 'Palette', palette_kennzeichen: '#PALETTE', statuswechsel: true, billbee_secret: 'SESES', aktiv: true}]});
+    return {ds: data.createSupabaseDataSource({client, quelle: data.createDemoQuelle(null)}), client};
+  }
+};
 
 test('Pakete nach Gewichtsgrenze, gleichmäßig verteilt', () => {
   assert.deepEqual(L.splitWeights(33.6, 21), [16.8, 16.8]);
@@ -42,8 +53,10 @@ test('CSV mit BOM und Semikolon', () => {
 });
 
 // ---------- Scan-Platz ----------
+for (const [srcName, makeSource] of Object.entries(SOURCES)) {
 function setup() {
-  const ds = data.check(data.createDemoDataSource(null));
+  const src = makeSource();
+  const ds = data.check(src.ds);
   let clock = 1_000_000_000_000;
   const printed = [];
   let customers = [];
@@ -52,7 +65,7 @@ function setup() {
     customerOf: id => L.withDefaults(customers.find(c => c.id === id))
   });
   return {
-    ds, st, printed,
+    ds, st, printed, client: src.client,
     async init() { customers = await ds.getCustomers(); },
     tick(ms) { clock += ms; },
     async order(no) { return (await ds.findOrdersByCode(no))[0]; },
@@ -60,7 +73,7 @@ function setup() {
   };
 }
 
-test('Normalfall: Scan per Billbee-ID → grün, 3 Labels, versendet', async () => {
+test(srcName + ': ' + 'Normalfall: Scan per Billbee-ID → grün, 3 Labels, versendet', async () => {
   const t = setup(); await t.init();
   const o = await t.order('10454');           // 5 × 8,4 + 2 × 6,1 = 54,2 kg → 3 Pakete
   const p = await t.scan(o.id);
@@ -71,7 +84,7 @@ test('Normalfall: Scan per Billbee-ID → grün, 3 Labels, versendet', async () 
   assert.deepEqual(after.shipments.map(s => s.weightKg), [18.1, 18.1, 18.1]);
 });
 
-test('Bereits versendet → orange, erneuter Scan erzeugt Zusatzpaket', async () => {
+test(srcName + ': ' + 'Bereits versendet → orange, erneuter Scan erzeugt Zusatzpaket', async () => {
   const t = setup(); await t.init();
   const o = await t.order('10453');
   await t.scan(o.id);
@@ -80,7 +93,7 @@ test('Bereits versendet → orange, erneuter Scan erzeugt Zusatzpaket', async ()
   assert.equal((await t.order(o.id)).shipments.length, 3);
 });
 
-test('Hinweis → gelb, Label erst nach erneutem Scan', async () => {
+test(srcName + ': ' + 'Hinweis → gelb, Label erst nach erneutem Scan', async () => {
   const t = setup(); await t.init();
   const o = await t.order('10455');
   assert.equal((await t.scan(o.id)).cls, 'yellow');
@@ -89,14 +102,14 @@ test('Hinweis → gelb, Label erst nach erneutem Scan', async () => {
   assert.equal(t.printed.length, 1);
 });
 
-test('Hinweis-Bestätigung verfällt nach 60 s', async () => {
+test(srcName + ': ' + 'Hinweis-Bestätigung verfällt nach 60 s', async () => {
   const t = setup(); await t.init();
   const o = await t.order('10455');
   await t.scan(o.id); t.tick(61000);
   assert.equal((await t.scan(o.id)).cls, 'yellow');
 });
 
-test('Doppelscan innerhalb 1,5 s wird ignoriert', async () => {
+test(srcName + ': ' + 'Doppelscan innerhalb 1,5 s wird ignoriert', async () => {
   const t = setup(); await t.init();
   const o = await t.order('10455');
   await t.scan(o.id); t.tick(-1500);           // zweiter Scan 0,5 s später
@@ -105,14 +118,14 @@ test('Doppelscan innerhalb 1,5 s wird ignoriert', async () => {
   assert.equal(t.st.state.panel.cls, 'yellow');
 });
 
-test('Storniert, unbekannt, Gewicht fehlt → rot', async () => {
+test(srcName + ': ' + 'Storniert, unbekannt, Gewicht fehlt → rot', async () => {
   const t = setup(); await t.init();
   assert.equal((await t.scan((await t.order('10461')).id)).t, 'Bestellung storniert');
   assert.equal((await t.scan('999')).t, 'Unbekannte Bestellung');
   assert.equal((await t.scan((await t.order('10459')).id)).t, 'Gewicht fehlt');
 });
 
-test('Palette per Tag → blau, kein Label, Spedition offen', async () => {
+test(srcName + ': ' + 'Palette per Tag → blau, kein Label, Spedition offen', async () => {
   const t = setup(); await t.init();
   const o = await t.order('10457');
   assert.equal((await t.scan(o.id)).cls, 'blue');
@@ -120,7 +133,7 @@ test('Palette per Tag → blau, kein Label, Spedition offen', async () => {
   assert.ok((await t.order(o.id)).spedition);
 });
 
-test('CMD-PALETTE und CMD-STORNO', async () => {
+test(srcName + ': ' + 'CMD-PALETTE und CMD-STORNO', async () => {
   const t = setup(); await t.init();
   const a = await t.order('10453');
   await t.scan('CMD-PALETTE');
@@ -133,11 +146,11 @@ test('CMD-PALETTE und CMD-STORNO', async () => {
   const after = await t.order(b.id);
   assert.equal(after.status, 'fulfillment');
   assert.equal(L.activeShip(after).length, 0);
-  const log = await t.ds.listLog(0, Infinity);
+  const log = await t.ds.listLog(0, 4e12);
   assert.deepEqual(log.map(l => l.type), ['palette', 'paket', 'storno']);
 });
 
-test('Fehler im Datenzugriff → rot, Scan-Platz bleibt bedienbar', async () => {
+test(srcName + ': ' + 'Fehler im Datenzugriff → rot, Scan-Platz bleibt bedienbar', async () => {
   const t = setup(); await t.init();
   const o = await t.order('10451');
   t.ds.createLabel = async () => { throw new Error('Billbee nicht erreichbar'); };
@@ -145,4 +158,45 @@ test('Fehler im Datenzugriff → rot, Scan-Platz bleibt bedienbar', async () => 
   assert.equal(p.cls, 'red');
   assert.match(p.s, /0 von 1 Labels/);
   assert.equal((await t.scan('CMD-ABBRUCH')).cls, 'idle');
+});
+}
+
+// ---------- nur Supabase ----------
+function supa(statuswechsel) {
+  const client = createFakeSupabase({kunden: [{id: 'seses', name: 'SESES', farbe: '#2f6b3a', gewichtsgrenze_kg: '21.00',
+    palette_tag: 'Palette', palette_kennzeichen: '#PALETTE', statuswechsel, billbee_secret: 'SESES', aktiv: true}]});
+  const quelle = data.createDemoQuelle(null);
+  return {client, quelle, ds: data.createSupabaseDataSource({client, quelle})};
+}
+
+test('Supabase: Lieferschein drucken setzt Druckdatum und Billbee-Status', async () => {
+  const {client, quelle, ds} = supa(true);
+  const neu = (await ds.listOrders()).filter(L.isNew);
+  await ds.markPrinted(neu.slice(0, 2));
+  const after = await ds.listOrders();
+  assert.equal(after.filter(o => o.status === 'fulfillment').length, 2);
+  assert.ok(after.find(o => o.id === neu[0].id).printedAt);
+  assert.equal((await quelle.findOrdersByCode(neu[0].id))[0].status, 'fulfillment');
+  assert.equal(client.db.bestellungen.length, 2);
+});
+
+test('Supabase: ohne Statuswechsel bleibt Billbee unverändert, die App zeigt trotzdem den Stand', async () => {
+  const {quelle, ds} = supa(false);
+  const o = (await ds.listOrders()).find(x => x.no === '10451');
+  await ds.markPrinted([o]);
+  assert.equal((await quelle.findOrdersByCode(o.id))[0].status, 'bezahlt');
+  assert.equal((await ds.findOrdersByCode(o.id))[0].status, 'fulfillment');
+});
+
+test('Supabase: keine Endkundenadressen in den Tabellen, Protokoll wird geschrieben', async () => {
+  const {client, ds} = supa(true);
+  const st = scan.createScanStation({ds, onChange: () => {}, printLabels: () => {},
+    customerOf: () => L.withDefaults({id: 'seses', name: 'SESES', limitKg: 21})});
+  const orders = await ds.listOrders();
+  for (const no of ['10451', '10454', '10457']) await st.simulate(orders.find(o => o.no === no).id);
+  const dump = JSON.stringify(client.db);
+  for (const o of orders) assert.ok(!dump.includes(o.rcpt.name) && !dump.includes(o.rcpt.street), 'Adresse gespeichert: ' + o.rcpt.name);
+  assert.deepEqual(client.db.protokoll.map(r => r.art), ['paket', 'paket', 'paket', 'paket', 'palette']);
+  const log = await ds.listLog(0, Date.now() + 864e5);
+  assert.equal(L.stats(log, 0, Date.now() + 864e5).pk, 4);
 });

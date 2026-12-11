@@ -55,24 +55,37 @@
     saveCustomer:      'Einstellungen eines Kunden speichern (customer) → Customer',
     listOrders:        'Bestellungen für das Büro: neu, im Fulfillment, Spedition offen, heute versendet → Order[]',
     findOrdersByCode:  'Scan: Bestellung(en) zum Barcode (Billbee-ID), immer mit aktuellem Billbee-Status → Order[] (0 = unbekannt, >1 = mehrdeutig)',
-    markPrinted:       'Lieferscheine gedruckt: Status „Im Fulfillment“, Druckdatum merken (orderIds) → void',
+    markPrinted:       'Lieferscheine gedruckt: Status „Im Fulfillment“, Druckdatum merken (orders) → void',
     getDeliveryNote:   'Lieferschein zum Drucken (order) → Document',
     createLabel:       'Ein Paketlabel erzeugen (order, {weightKg, caption}) → {shipment, label: Document}; caption z. B. „1 von 2“ (nur Demo-Muster)',
-    markShipped:       'Bestellung auf „Versendet“ setzen (orderId) → Order',
-    cancelLabel:       'Label stornieren (orderId, tracking) → Order; ohne aktive Labels wieder „Im Fulfillment“',
-    ackNote:           'Hinweis am Scan-Platz bestätigt (orderId) → Order',
-    setPalette:        'Bestellung geht auf Palette, „Spedition offen“ (orderId) → Order',
-    setDsv:            'DSV-Sendungsnummer eintragen, „Versendet“ (orderId, number) → Order',
+    markShipped:       'Bestellung auf „Versendet“ setzen (order) → Order',
+    cancelLabel:       'Label stornieren (order, tracking) → Order; ohne aktive Labels wieder „Im Fulfillment“',
+    ackNote:           'Hinweis am Scan-Platz bestätigt (order) → Order',
+    setPalette:        'Bestellung geht auf Palette, „Spedition offen“ (order) → Order',
+    setDsv:            'DSV-Sendungsnummer eintragen, „Versendet“ (order, number) → Order',
     addLog:            'Protokolleintrag schreiben (entry) → void',
     listLog:           'Protokoll im Zeitraum (from, to) → LogEntry[]'
   };
 
+  /* Bestellquelle: was Billbee liefert und tut. Wird von der Supabase-Umsetzung benutzt.
+     Heute: js/data/billbee-demo.js (erfundene Bestellungen). Später: Aufruf der Edge Function „billbee“.
+     Bestellungen kommen ohne App-Daten (printedAt, shipments …) – die liegen in Supabase. */
+  const QUELLE_METHODS = {
+    listOrders:       'Bestellungen mit Status Bestätigt, Bezahlt, Im Fulfillment sowie heute versendete → Order[]',
+    findOrdersByCode: 'Bestellung(en) per Billbee-ID, frisch aus Billbee → Order[]',
+    getDeliveryNote:  'Original-Lieferschein (order) → Document',
+    setStatus:        'Billbee-Status setzen (order, „fulfillment“ | „versendet“) → void',
+    createLabel:      'Label bei Billbee erzeugen (order, {weightKg, caption}) → {carrier, tracking, label: Document}',
+    cancelLabel:      'Label stornieren (order, tracking) → void'
+  };
+
   // Prüft, ob eine Umsetzung alle Methoden hat – hilft beim Austausch Demo ↔ Supabase/Billbee
-  function check(ds) {
-    const missing = Object.keys(METHODS).filter(m => typeof ds[m] !== 'function');
+  function check(ds, methods) {
+    const missing = Object.keys(methods || METHODS).filter(m => typeof ds[m] !== 'function');
     if (missing.length) throw new Error('Datenzugriff unvollständig, es fehlen: ' + missing.join(', '));
     return ds;
   }
+  const checkQuelle = q => check(q, QUELLE_METHODS);
 
-  RS.data = Object.assign(RS.data || {}, {METHODS, check});
+  RS.data = Object.assign(RS.data || {}, {METHODS, QUELLE_METHODS, check, checkQuelle});
 })(globalThis.RS = globalThis.RS || {});

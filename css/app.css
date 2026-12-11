@@ -33,7 +33,7 @@ tr:last-child td{border-bottom:none}
 .chip.red{background:#fde3e1;color:#9b1c13}.chip.blue{background:#dfeafd;color:#174a9c}
 .chip.orange{background:#fde9d6;color:#97470a}.chip.yellow{background:#fff3bf;color:#6b5400}
 .muted{color:var(--muted)} .nowrap{white-space:nowrap}
-input[type=text],input[type=number],input[type=date],select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff}
+input[type=text],input[type=number],input[type=date],input[type=email],input[type=password],select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff}
 .note{font-size:12px;color:#6b5400;background:#fff8d6;border-radius:6px;padding:3px 6px;margin-top:4px;max-width:380px}
 /* Scan-Platz */
 .panel{border-radius:14px;padding:28px 30px;color:#fff;min-height:190px;display:flex;flex-direction:column;justify-content:center}

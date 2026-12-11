@@ -44,7 +44,7 @@
     <div class="bar">
       <button class="primary" data-act="print-new" ${neu.length ? '' : 'disabled'}>Neue Lieferscheine drucken (${neu.length})</button>
       <button data-act="handover">Übergabeliste drucken</button>
-      ${ctx.demo ? '<button data-act="demo-add">Demo: 3 neue Bestellungen erzeugen</button>' : ''}
+      ${ctx.canAddDemo ? '<button data-act="demo-add">Demo: 3 neue Bestellungen erzeugen</button>' : ''}
     </div>
     ${neu.length ? `<div class="hint" style="margin-top:-6px">Druckreihenfolge: ${stackHint} – jeder Stapel mit internem Trennblatt.</div>` : ''}
     <h2>Neu <span class="n">– noch kein Lieferschein gedruckt</span></h2>
@@ -143,10 +143,26 @@
         <option value="dialog" ${d.printMode === 'dialog' ? 'selected' : ''}>Direkt Druckdialog öffnen</option>
       </select>
       <div class="hint">Später druckt der Scan-Platz über Zebra Browser Print ohne Druckdialog auf den Etikettendrucker.</div>
-      ${ctx.demo ? `<div class="bar" style="margin-top:18px"><button data-act="reset">Demo zurücksetzen</button></div>
+      <h2>Verbindung</h2>
+      <div>Datenquelle: <b>${esc(ctx.source)}</b></div>
+      ${ctx.user ? `<div style="margin-top:6px">Angemeldet als <b>${esc(ctx.user)}</b></div><div class="bar"><button data-act="logout">Abmelden</button></div>` : ''}
+      ${ctx.canReset ? `<div class="bar" style="margin-top:18px"><button data-act="reset">Demo zurücksetzen</button></div>
       <div class="hint">Demo-Version: Alle Daten sind erfunden und liegen nur in diesem Browser. Es besteht keine Verbindung zu Billbee, Labels sind ungültige Muster.</div>` : ''}
+      ${ctx.demo && !ctx.canReset ? '<div class="hint">Bestellungen sind noch erfunden (Demo), bis Billbee angebunden ist. Labels sind ungültige Muster.</div>' : ''}
     </div>`;
   }
 
-  RS.views = {buero, scan, protokoll, einstellungen, csvRows};
+  // Anmeldung (nur mit Supabase)
+  function login(ctx) {
+    const l = ctx.login || {};
+    return `<form id="loginform" class="form" autocomplete="on" style="max-width:420px;margin:40px auto">
+      <h2 style="margin-top:0">Anmelden</h2>
+      <label for="login-email">E-Mail</label><input id="login-email" type="email" autocomplete="username" value="${esc(l.email || '')}" style="width:100%">
+      <label for="login-pw">Passwort</label><input id="login-pw" type="password" autocomplete="current-password" style="width:100%">
+      ${l.error ? `<div class="chip red" style="font-size:14px;margin-top:12px">${esc(l.error)}</div>` : ''}
+      <div class="bar" style="margin-top:18px"><button class="primary" type="submit" ${l.busy ? 'disabled' : ''}>${l.busy ? 'Bitte warten …' : 'Anmelden'}</button></div>
+    </form>`;
+  }
+
+  RS.views = {buero, scan, protokoll, einstellungen, login, csvRows};
 })(globalThis.RS = globalThis.RS || {});

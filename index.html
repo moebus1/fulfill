@@ -21,11 +21,15 @@
 <main id="app"></main>
 <div id="print-area"></div>
 
-<!-- Reihenfolge wichtig: Helfer → Fachlogik → Datenzugriff → Druck/Scan/Ansichten → Start -->
+<!-- Reihenfolge wichtig: Bibliothek → Konfiguration → Helfer → Fachlogik → Datenzugriff → Druck/Scan/Ansichten → Start -->
+<script src="js/vendor/supabase-js-2.120.0.js"></script>
+<script src="js/config.js"></script>
 <script src="js/util.js"></script>
 <script src="js/logic.js"></script>
 <script src="js/data/schnittstelle.js"></script>
 <script src="js/data/demo.js"></script>
+<script src="js/data/billbee-demo.js"></script>
+<script src="js/data/supabase.js"></script>
 <script src="js/print.js"></script>
 <script src="js/scan.js"></script>
 <script src="js/views.js"></script>
