@@ -77,9 +77,10 @@
   .lb-bc{height:24mm;margin-top:auto} .lb-bc svg{width:100%;height:100%}
   .lb-trk{text-align:center;font-size:4mm;font-weight:700;letter-spacing:.4mm}
   .ls-page{width:190mm;min-height:270mm;font-family:Arial,sans-serif;color:#000;background:#fff;font-size:10.5pt;page-break-after:always;break-after:page;position:relative}
-  .ls-flags{display:flex;gap:3mm;margin-bottom:5mm;flex-wrap:wrap}
-  .ls-flag{border:1mm solid #000;padding:2mm 4mm;font-size:16pt;font-weight:900}
-  .ls-flag.inv{background:#000;color:#fff}
+  .ls-demo{font-size:8pt;color:#777;border-bottom:.3mm dashed #aaa;padding-bottom:1.5mm;margin-bottom:5mm}
+  .sep-int{font-size:12pt;font-weight:700;letter-spacing:.5mm;border:.6mm solid #000;display:inline-block;padding:1.5mm 3mm}
+  .sep-title{font-size:34pt;font-weight:900;margin:10mm 0 2mm;background:#000;color:#fff;padding:4mm 6mm}
+  .sep-sub{font-size:12pt;margin-bottom:4mm}
   .ls-head{display:flex;justify-content:space-between;align-items:flex-start}
   .ls-title{font-size:20pt;font-weight:700}
   .ls-bc{width:70mm;height:16mm} .ls-bc svg{width:100%;height:100%}
@@ -254,25 +255,42 @@ function doPrint(html, kind){
   $('#page-style').textContent = kind === 'label' ? '@page{size:100mm 150mm;margin:0}' : '@page{size:A4;margin:10mm}';
   setTimeout(() => window.print(), 30);
 }
+// Muster des Billbee-Lieferscheins. Später holt die App das Original-PDF aus Billbee
+// und druckt es unverändert – ohne eigene Aufdrucke. Hinweise sieht nur der Mitarbeiter.
 function lsHTML(o){
-  const fl = flags(o).map(([c, t]) => {
-    if (t === 'HINWEIS') return `<div class="ls-flag">HINWEIS BEACHTEN</div>`;
-    if (t === 'Palette erwähnt?') return `<div class="ls-flag">PALETTE ERWÄHNT – PRÜFEN</div>`;
-    return `<div class="ls-flag inv">${esc(t)}</div>`;
-  }).join('');
   const rows = o.items.map((i, k) => `<tr><td>${k + 1}</td><td>${esc(i.sku)}</td><td>${esc(i.name)}</td><td style="text-align:right">${i.qty}</td></tr>`).join('');
-  const n = pkgCount(o);
   return `<div class="ls-page">
-    ${fl ? `<div class="ls-flags">${fl}</div>` : ''}
+    <div class="ls-demo">MUSTER – im Echtbetrieb druckt die App hier den Original-Lieferschein aus Billbee</div>
     <div class="ls-head">
-      <div><div class="ls-title">Lieferschein</div><div>${esc(S.settings.customer)} · Versand durch Rodacher Fruchtsäfte</div>
-      <div style="margin-top:2mm">Bestelldatum: ${fmtD(o.created)} · Versand: <b>${esc(o.carrier)}</b></div></div>
+      <div><div class="ls-title">Lieferschein</div><div>${esc(S.settings.customer)}</div>
+      <div style="margin-top:2mm">Bestelldatum: ${fmtD(o.created)}</div></div>
       <div><div class="ls-bc">${barcodeSVG(o.no, 50)}</div><div class="ls-no">${esc(o.no)}</div></div>
     </div>
     <div class="ls-addr"><b>${esc(o.rcpt.name)}</b><br>${esc(o.rcpt.street)}<br>${esc(o.rcpt.zip)} ${esc(o.rcpt.city)}</div>
-    ${o.note ? `<div class="ls-note"><b>Hinweis:</b> ${esc(o.note)}</div>` : ''}
     <table class="ls-table"><thead><tr><th>Pos.</th><th>Artikelnr.</th><th>Bezeichnung</th><th style="text-align:right">Menge</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="ls-foot">Artikel gesamt: <b>${qtySum(o)}</b> · Gewicht: <b>${fmtKg(o.weight)}</b>${(n && !isPalette(o)) ? ` · Pakete: <b>${n}</b>` : ''}</div>
+  </div>`;
+}
+// Druckstapel: Sonderfälle werden getrennt gedruckt, jeweils mit internem Trennblatt
+const STACKS = [
+  {key:'normal',  title:'NORMAL',                 text:'Normale Pakete – packen und scannen.'},
+  {key:'hinweis', title:'MIT HINWEIS',            text:'Vor dem Packen die Hinweise unten lesen.'},
+  {key:'palette', title:'PALETTE',                text:'Nicht in Pakete packen – auf Palette, DSV-Auftrag im Büro.'},
+  {key:'klaeren', title:'KLÄREN – GEWICHT FEHLT', text:'Noch nicht packen: Gewicht fehlt in Billbee, Kunde informieren.'}
+];
+function stackOf(o){
+  if (isPalette(o) || o.spedition) return 'palette';
+  if (o.weight == null) return 'klaeren';
+  if (o.note) return 'hinweis';
+  return 'normal';
+}
+function sepHTML(st, list){
+  const rows = list.map(o => `<tr><td><b>${esc(o.no)}</b></td><td>${esc(o.rcpt.name)}, ${esc(o.rcpt.city)}</td><td>${st.key === 'palette' ? 'Palette' : (pkgCount(o) ? pkgCount(o) + ' Paket(e)' : '–')}</td><td>${esc(o.note)}</td></tr>`).join('');
+  return `<div class="ls-page sep">
+    <div class="sep-int">INTERN – TRENNBLATT – NICHT BEILEGEN</div>
+    <div class="sep-title">STAPEL: ${esc(st.title)}</div>
+    <div class="sep-sub">${list.length} Lieferschein(e) · ${esc(S.settings.customer)} · gedruckt ${fmtDT(Date.now())}</div>
+    <p style="font-size:13pt">${esc(st.text)}</p>
+    <table class="ls-table"><thead><tr><th>Bestellung</th><th>Empfänger</th><th>Pakete</th><th>Hinweis</th></tr></thead><tbody>${rows}</tbody></table>
   </div>`;
 }
 function labelHTML(o, s, ofTxt){
@@ -285,10 +303,17 @@ function labelHTML(o, s, ofTxt){
     <div class="lb-trk">${esc(s.tracking)}</div>
   </div>`;
 }
-function printLS(list){
+function printLS(list, withStacks){
   if (!list.length) return;
   const sorted = list.slice().sort((a, b) => mainSku(a).localeCompare(mainSku(b)) || a.no.localeCompare(b.no));
-  doPrint(sorted.map(lsHTML).join(''), 'a4');
+  let html = '';
+  if (withStacks) {
+    STACKS.forEach(st => {
+      const part = sorted.filter(o => stackOf(o) === st.key);
+      if (part.length) html += sepHTML(st, part) + part.map(lsHTML).join('');
+    });
+  } else html = sorted.map(lsHTML).join('');
+  doPrint(html, 'a4');
   const now = Date.now();
   sorted.forEach(o => { if (isNew(o)) { o.status = 'fulfillment'; o.printedAt = now; } });
   save(); render();
@@ -461,6 +486,7 @@ function viewBuero(){
     <button data-act="handover">Übergabeliste drucken</button>
     <button data-act="demo-add">Demo: 3 neue Bestellungen erzeugen</button>
   </div>
+  ${neu.length ? `<div class="hint" style="margin-top:-6px">Druckreihenfolge: ${STACKS.map(st => { const c = neu.filter(o => stackOf(o) === st.key).length; return c ? `${st.title} (${c})` : ''; }).filter(Boolean).join(' · ')} – jeder Stapel mit internem Trennblatt.</div>` : ''}
   <h2>Neu <span class="n">– noch kein Lieferschein gedruckt</span></h2>
   ${table(neu, '<th></th>', o => `<td><button class="small" data-act="print-one" data-id="${esc(o.no)}">LS drucken</button></td>`)}
   <h2>Im Fulfillment <span class="n">– Lieferschein gedruckt, noch nicht versendet</span></h2>
@@ -598,7 +624,7 @@ document.addEventListener('click', e => {
   }
   const id = b.dataset.id;
   switch (b.dataset.act) {
-    case 'print-new': printLS(S.orders.filter(isNew)); break;
+    case 'print-new': printLS(S.orders.filter(isNew), true); break;
     case 'print-one': { const o = S.orders.find(x => x.no === id); if (o) printLS([o]); break; }
     case 'handover': printHandover(); break;
     case 'demo-add': {
