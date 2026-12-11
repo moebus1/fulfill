@@ -9,7 +9,9 @@
 
   // ---------- Datenzugriff wählen ----------
   const cfg = RS.config || {};
-  const useSupabase = !!(cfg.supabaseUrl && cfg.supabaseKey);
+  // Projekt-URL ohne angehängten Pfad (z. B. „/rest/v1/“ aus dem Dashboard kopiert)
+  const supabaseUrl = String(cfg.supabaseUrl || '').trim().replace(/\/(rest|auth)\/v1\/?$/, '').replace(/\/+$/, '');
+  const useSupabase = !!(supabaseUrl && cfg.supabaseKey);
   let client = null, ds = null, station = null, user = null;
 
   function createQuelle() {
@@ -84,7 +86,7 @@
     if (!window.supabase || !window.supabase.createClient) {
       $('#app').innerHTML = '<div class="empty">Supabase-Bibliothek konnte nicht geladen werden.</div>'; return;
     }
-    client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
+    client = window.supabase.createClient(supabaseUrl, String(cfg.supabaseKey).trim());
     client.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') { user = null; ctx.user = null; stop(); render(); }
       else if (session) { user = session.user; ctx.user = user.email; }

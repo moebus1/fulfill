@@ -7,8 +7,8 @@
 (function (RS) {
   'use strict';
   RS.config = {
-    supabaseUrl: '',https://hlhoybmqixhokxphpujs.supabase.co/rest/v1/
-    supabaseKey: '',     sb_publishable_o7HfkJBd5P11nQy_5gny6Q_5JTUZFLK   // Publishable Key, beginnt mit 'sb_publishable_'
+    supabaseUrl: 'https://hlhoybmqixhokxphpujs.supabase.co',
+    supabaseKey: 'sb_publishable_o7HfkJBd5P11nQy_5gny6Q_5JTUZFLK',  // Publishable Key (öffentlich)
     bestellquelle: 'demo'   // 'demo' = erfundene Bestellungen; später 'billbee' (Edge Function)
   };
 })(globalThis.RS = globalThis.RS || {});
