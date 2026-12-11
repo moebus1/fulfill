@@ -1,0 +1,96 @@
+/* RoFru Scan – Gestaltung (Bildschirm und Druckvorlagen) */
+:root{
+  --bg:#f4f5f2; --card:#fff; --ink:#1d2320; --muted:#6b736e; --line:#dfe3dc;
+  --brand:#2f6b3a; --brand-ink:#fff;
+  --green:#1f9d55; --yellow:#f2c200; --orange:#ee7a1a; --blue:#2b6fd6; --red:#d23a2f; --idle:#8a938d;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+header.top{display:flex;align-items:center;gap:24px;background:var(--brand);color:var(--brand-ink);padding:10px 20px}
+.brand{font-weight:700;font-size:18px;letter-spacing:.2px}
+.demo{background:#ffd54a;color:#3a2f00;font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;margin-left:6px;vertical-align:middle}
+nav a{color:#dfeee2;text-decoration:none;margin-right:6px;padding:7px 12px;border-radius:6px;font-weight:600}
+nav a.on{background:rgba(255,255,255,.18);color:#fff}
+.cust{margin-left:auto;font-size:13px;opacity:.9}
+main{padding:20px;max-width:1400px;margin:0 auto}
+h2{font-size:17px;margin:26px 0 10px}
+h2 .n{color:var(--muted);font-weight:500}
+.kpis{display:flex;gap:12px;flex-wrap:wrap}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;min-width:150px}
+.kpi b{display:block;font-size:24px}
+.kpi span{color:var(--muted);font-size:13px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;font-weight:600}
+button.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+button.small{padding:4px 10px;font-size:13px}
+button:disabled{opacity:.45;cursor:default}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+th{background:#eef1ec;font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+.empty{color:var(--muted);padding:14px;background:var(--card);border:1px dashed var(--line);border-radius:10px}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:9px;margin:0 4px 3px 0;white-space:nowrap}
+.chip.red{background:#fde3e1;color:#9b1c13}.chip.blue{background:#dfeafd;color:#174a9c}
+.chip.orange{background:#fde9d6;color:#97470a}.chip.yellow{background:#fff3bf;color:#6b5400}
+.muted{color:var(--muted)} .nowrap{white-space:nowrap}
+input[type=text],input[type=number],input[type=date],select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:#fff}
+.note{font-size:12px;color:#6b5400;background:#fff8d6;border-radius:6px;padding:3px 6px;margin-top:4px;max-width:380px}
+/* Scan-Platz */
+.panel{border-radius:14px;padding:28px 30px;color:#fff;min-height:190px;display:flex;flex-direction:column;justify-content:center}
+.panel .t{font-size:40px;font-weight:800;line-height:1.1}
+.panel .s{font-size:22px;margin-top:8px;font-weight:600}
+.panel .d{font-size:17px;margin-top:10px;opacity:.95}
+.s-idle{background:var(--idle)} .s-green{background:var(--green)} .s-yellow{background:var(--yellow);color:#2b2300}
+.s-orange{background:var(--orange)} .s-blue{background:var(--blue)} .s-red{background:var(--red)}
+#scanform{margin:16px 0}
+#scanin{width:100%;font-size:26px;padding:14px 16px;border:2px solid var(--brand);border-radius:10px}
+.cols{display:grid;grid-template-columns:1fr 1.3fr;gap:20px}
+.recent{list-style:none;margin:0;padding:0}
+.recent li{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--idle);border-radius:8px;padding:7px 10px;margin-bottom:6px;font-size:14px}
+.recent li.green{border-left-color:var(--green)}.recent li.yellow{border-left-color:var(--yellow)}
+.recent li.orange{border-left-color:var(--orange)}.recent li.blue{border-left-color:var(--blue)}.recent li.red{border-left-color:var(--red)}
+.labels{display:flex;flex-wrap:wrap;gap:12px}
+.labels .lwrap{width:200px;height:300px;overflow:hidden;border:1px solid var(--line);background:#fff;border-radius:6px}
+.labels .label{transform:scale(.53);transform-origin:top left}
+details.demo-tools{margin-top:26px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+details.demo-tools summary{font-weight:700;cursor:pointer}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;max-width:640px}
+.form label{display:block;margin:10px 0 4px;font-weight:600}
+.hint{font-size:13px;color:var(--muted);margin-top:4px}
+/* Druckvorlagen (auch in der Vorschau benutzt) */
+.label{width:100mm;height:150mm;padding:4mm;font-family:Arial,sans-serif;color:#000;background:#fff;display:flex;flex-direction:column;gap:2.5mm;border:0}
+.lb-top{display:flex;justify-content:space-between;align-items:center;border-bottom:.6mm solid #000;padding-bottom:2mm}
+.lb-car{font-size:11mm;font-weight:900;letter-spacing:.5mm}
+.lb-demo{font-size:3mm;font-weight:700;border:.4mm solid #000;padding:1mm 1.5mm;text-align:center;max-width:38mm}
+.lb-from{font-size:2.8mm}
+.lb-to{border:.4mm solid #000;padding:2.5mm;font-size:4.4mm;line-height:1.3}
+.lb-tt{font-size:2.6mm;text-transform:uppercase;margin-bottom:1mm}
+.lb-meta{display:flex;justify-content:space-between;font-size:4mm;font-weight:700;border-top:.4mm solid #000;border-bottom:.4mm solid #000;padding:1.5mm 0}
+.lb-bc{height:24mm;margin-top:auto} .lb-bc svg{width:100%;height:100%}
+.lb-trk{text-align:center;font-size:4mm;font-weight:700;letter-spacing:.4mm}
+.ls-page{width:190mm;min-height:270mm;font-family:Arial,sans-serif;color:#000;background:#fff;font-size:10.5pt;page-break-after:always;break-after:page;position:relative}
+.ls-demo{font-size:8pt;color:#777;border-bottom:.3mm dashed #aaa;padding-bottom:1.5mm;margin-bottom:5mm}
+.sep-int{font-size:12pt;font-weight:700;letter-spacing:.5mm;border:.6mm solid #000;display:inline-block;padding:1.5mm 3mm}
+.sep-title{font-size:34pt;font-weight:900;margin:10mm 0 2mm;background:#000;color:#fff;padding:4mm 6mm}
+.sep-sub{font-size:12pt;margin-bottom:4mm}
+.ls-head{display:flex;justify-content:space-between;align-items:flex-start}
+.ls-title{font-size:20pt;font-weight:700}
+.ls-bc{width:70mm;height:16mm} .ls-bc svg{width:100%;height:100%}
+.ls-no{text-align:center;font-size:11pt;font-weight:700;letter-spacing:.5mm}
+.ls-addr{margin:10mm 0 6mm;font-size:11pt;line-height:1.4}
+.ls-note{border:.5mm solid #000;padding:3mm;margin:4mm 0;font-size:11pt}
+.ls-table{width:100%;border-collapse:collapse;border:none;margin-top:4mm}
+.ls-table th,.ls-table td{border-bottom:.3mm solid #999;padding:2mm;font-size:10.5pt;background:none;color:#000;text-transform:none;letter-spacing:0}
+.ls-foot{margin-top:6mm;font-size:10.5pt}
+.sheet{width:190mm;font-family:Arial,sans-serif;color:#000}
+.sheet h1{font-size:16pt} .sheet table{border:none} .sheet th,.sheet td{border-bottom:.3mm solid #999;color:#000;background:none}
+.cmd{border:.5mm solid #000;padding:6mm;margin:0 0 8mm;text-align:center}
+.cmd b{font-size:20pt;display:block;margin-bottom:3mm} .cmd svg{width:120mm;height:22mm}
+@media screen{#print-area{display:none}}
+@media print{
+  header.top,main{display:none!important}
+  body{background:#fff}
+  #print-area{display:block}
+  .label{page-break-after:always;break-after:page}
+}

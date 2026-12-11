@@ -8,7 +8,22 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 
 ## Stand
 
-- `index.html` ist eine **Demo-Version**: eine einzige Datei, erfundene Daten (Kunde SESES), Speicherung nur im localStorage, keine Verbindung zu Billbee, Labels sind Muster. Sie zeigt den gewünschten Ablauf und dient als Vorlage.
+- Die App ist eine **Demo-Version**: erfundene Daten (Kunde SESES), Speicherung nur im localStorage, keine Verbindung zu Billbee, Labels sind Muster. Sie zeigt den gewünschten Ablauf und dient als Vorlage.
+- Aufbau (ohne Build-Schritt, klassische `<script>`-Dateien, läuft auch per Doppelklick auf `index.html`):
+
+| Datei | Inhalt |
+| --- | --- |
+| `index.html`, `css/app.css` | Seitengerüst, Gestaltung |
+| `js/util.js` | Formatierung, Code-128-Barcode |
+| `js/logic.js` | Fachlogik als reine Funktionen (Pakete, Palette, Stapel, Auswertung, CSV) |
+| `js/data/schnittstelle.js` | **Datenschnittstelle** und Datenmodell – einzige Verbindung der Oberfläche zu Daten |
+| `js/data/demo.js` | Demo-Umsetzung der Schnittstelle (localStorage, Muster-Lieferschein/-Label) |
+| `js/print.js` | Trennblatt, Übergabeliste, Steuer-Barcodes, Druckausgabe |
+| `js/scan.js` | Scan-Platz-Ablauf (Farben, Bestätigungen, Steuer-Barcodes) |
+| `js/views.js`, `js/app.js` | Ansichten; Start, Ereignisse, Wahl des Datenzugriffs |
+| `tests/` | `npm test` (Node, ohne Abhängigkeiten) |
+
+- Für Supabase/Billbee kommt eine zweite Umsetzung der Datenschnittstelle dazu; in `js/app.js` wird sie statt der Demo gewählt. Einstellungen je Kunde gehören zur Datenschnittstelle, Druckmodus und gewählter Kunde je Gerät bleiben im Browser.
 - Start mit **einem Kunden: SESES**. Weitere Kunden kommen später, die Architektur muss das von Anfang an erlauben.
 
 ## Zielarchitektur (wie die Zeiterfassung „rofruzeit“)

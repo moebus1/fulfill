@@ -6,7 +6,8 @@ Fulfillment-App der Rodacher Fruchtsäfte GmbH: Lieferscheine im Büro drucken, 
 
 ## Stand: Demo-Version
 
-- Eine einzige Datei: `index.html`. Im Browser öffnen, fertig.
+- `index.html` im Browser öffnen, fertig (kein Build, kein Server nötig).
+- Der Barcode auf dem Muster-Lieferschein enthält die Billbee-ID, wie in der Billbee-Vorlage von SESES.
 - Alle Bestellungen sind erfundene Testdaten für den Kunden SESES.
 - Daten liegen nur im Browser (localStorage). Es gibt noch keine Verbindung zu Billbee oder Supabase.
 - Der Lieferschein ist ein Muster. Im Echtbetrieb druckt die App den Original-Lieferschein aus Billbee unverändert, ohne Hinweise oder Vermerke; Hinweise erscheinen nur in der App und auf dem internen Trennblatt.
@@ -19,7 +20,11 @@ Fulfillment-App der Rodacher Fruchtsäfte GmbH: Lieferscheine im Büro drucken, 
 | Büro | Listen Neu / Im Fulfillment / Spedition offen / Heute versendet; Lieferscheindruck in Stapeln (Normal, Mit Hinweis, Palette, Klären) mit internem Trennblatt; Übergabeliste |
 | Scan-Platz | Lieferschein scannen → Label; Hinweise bestätigen; Mehrpaket nach Gewichtsgrenze; Steuer-Barcodes PALETTE, STORNO, ABBRUCH |
 | Protokoll | Artikel, Bestellungen, Pakete, Paletten je Zeitraum; Export als CSV |
-| Einstellungen | Kunde, Gewichtsgrenze (Standard 21 kg), Druckmodus, Demo zurücksetzen |
+| Einstellungen | je Kunde: Name, Gewichtsgrenze (Standard 21 kg), Palettenkennzeichen; je Gerät: Druckmodus; Demo zurücksetzen |
+
+## Aufbau
+
+Siehe Tabelle in `CLAUDE.md` („Stand“). Kurz: Oberfläche, Fachlogik und Datenzugriff sind getrennt; die Oberfläche spricht nur über `js/data/schnittstelle.js` mit Daten. Tests: `npm test`.
 
 ## Nächste Schritte
 

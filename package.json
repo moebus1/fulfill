@@ -1,0 +1,8 @@
+{
+  "name": "fulfill",
+  "private": true,
+  "description": "RoFru Scan – Fulfillment-App der Rodacher Fruchtsäfte GmbH",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
