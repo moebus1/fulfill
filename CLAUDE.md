@@ -42,7 +42,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 
 **Lieferschein**
 - Es wird der **Original-Lieferschein aus Billbee** (PDF im Layout des Kunden) unverändert gedruckt. Die App druckt **nichts** darauf – keine Hinweise, keine Vermerke (Notizen enthalten teils interne Anmerkungen).
-- Der Barcode auf dem Lieferschein kommt aus der Billbee-Vorlage des Kunden (Bestellnummer).
+- Der Barcode auf dem Lieferschein kommt aus der Billbee-Vorlage des Kunden und enthält die **Billbee-ID** (nicht die Bestellnummer).
 - Druck in **getrennten Stapeln**, jeweils mit internem **Trennblatt** (Bestellnummern, Paketanzahl, Hinweise; wird nicht beigelegt), Reihenfolge: Normal · Mit Hinweis · Palette · Klären (Gewicht fehlt). Innerhalb des Stapels nach Hauptartikel sortiert.
 - Keine Pickliste (Ware steht am Packtisch).
 
@@ -77,27 +77,42 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 
 **Mehrere Kunden (später)**
 - Einstellungen je Kunde: Billbee-Zugang, Gewichtsgrenze, Palettenregel, Status-Wechsel ja/nein, Farbe/Name.
-- Bestellnummern können zwischen Accounts kollidieren: Zuordnung über die von der App gedruckten Lieferscheine; bei Mehrdeutigkeit am Scan-Platz kurz nachfragen. (Offen: ob die Billbee-interne Bestell-ID accountübergreifend eindeutig ist.)
+- Der Barcode enthält die Billbee-ID. Ist sie accountübergreifend eindeutig (Bestätigung steht aus), gibt es keine Kollisionen. Sonst: Zuordnung über die von der App gedruckten Lieferscheine, bei Mehrdeutigkeit am Scan-Platz kurz nachfragen.
 
-## Offene Fragen (an SESES/Billbee gestellt, Antwort steht aus)
+## Antworten von SESES (Stand 11.12.2026)
 
-1. API-Schlüssel für Dienstleister erlaubt, Kosten?
-2. API-Aufruf: Label für bestehende Bestellung mit vorgegebenem Gewicht, Rückgabe als PDF/ZPL?
-3. Greifen beim Label per API dieselben Versandregeln (DHL/UPS-Wahl) wie in der Oberfläche?
-4. Mehrere Labels je Bestellung möglich, alle Sendungsnummern in Bestellung und Shop?
-5. Status „Im Fulfillment“ per API setzbar?
-6. Eigene Notizen und Kundenkommentar per API lesbar?
-7. Lieferschein-PDF per API im Kundenlayout inkl. Barcode? Grenzen außer 1 Abruf je 5 Min. und Bestellung?
-8. Billbee-interne Bestell-ID accountübergreifend eindeutig?
-9. Testmöglichkeit ohne echte, kostenpflichtige Labels?
+Angaben von SESES, nicht von Billbee bestätigt – Endpunkte vor der Umsetzung in der aktuellen Billbee-API-Doku prüfen.
 
-Billbee-API: Basis-URL `https://app.billbee.io/api/v1`, Header `X-Billbee-Api-Key` plus Basic Auth (Billbee-Benutzer + API-Passwort), max. 2 Anfragen/Sekunde je Endpunkt und Key/Benutzer. Konkrete Endpunkte vor der Umsetzung in der aktuellen API-Doku prüfen – nichts raten.
+| Thema | Antwort SESES |
+| --- | --- |
+| API-Zugang | API-Benutzer und API-Passwort vorhanden. **Zugangsdaten nie ins Repository, in Doku oder Code** – nur in Supabase-Secrets. Tests gemeinsam mit SESES (Ansprechpartner dort: Robin), damit nichts kaputtgeht. |
+| Barcode auf dem Lieferschein | In der Billbee-Vorlage eingebaut. Inhalt: **Billbee-ID** (interne Bestell-ID), nicht die Bestellnummer. Scan → Bestellung per Billbee-ID abrufen; Bestellnummer zusätzlich speichern und anzeigen. |
+| DHL vs. UPS | Aktuell per Billbee-Regeln. Per API greifen die Regeln laut SESES **nicht** – Anbieter und Produkt werden im Aufruf mitgegeben. Noch zu klären, wo die App die Wahl ausliest (siehe unten). |
+| Status | „Im Fulfillment“ und „Versendet“ grundsätzlich ok. SESES prüft, welche E-Mails an welchem Status hängen. |
+| Neue Bestellungen | Nur „Bestätigt“ oder „Bezahlt“ – bestätigt. |
+| Label | `POST /api/v1/shipment/shipwithlabel` mit Bestell-ID, Versandanbieter, Versandprodukt, Gewicht in Gramm; `ChangeStateToSend` setzt „Versendet“; Rückgabe Label als PDF (base64). ZPL: klärt SESES mit Billbee. |
+| Mehrere Pakete | Ja – jeder Aufruf hängt eine weitere Sendungsnummer an die Bestellung. Bestellungen meist manuell angelegt, Shop-Rückmeldung meist nicht nötig. |
+| Status „Im Fulfillment“ | `PUT /api/v1/orders/{id}/orderstate`, Status-ID 16. |
+| Notizen | In der Bestellung enthalten: `SellerComment` (eigene Notiz) bzw. `Comments`. |
+| Lieferschein | `POST /api/v1/orders/CreateDeliveryNote/{id}?includePdf=true`, nutzt die SESES-Vorlage inkl. Barcode. |
+| Limits | ca. 2 Aufrufe/Sekunde; genaue Grenzen klärt SESES mit Billbee. |
+| Billbee-ID eindeutig | Vermutlich ja, Bestätigung durch Billbee steht aus. Bestellnummer zusätzlich speichern. |
+
+Billbee-API allgemein: Basis-URL `https://app.billbee.io/api/v1`, Header `X-Billbee-Api-Key` (Entwickler-Schlüssel der Anwendung) plus Basic Auth (Billbee-Benutzer + API-Passwort).
+
+## Noch offen
+
+- **Versandanbieter/-produkt je Bestellung:** Woher liest die App DHL/UPS und das Versandprodukt, wenn die Billbee-Regeln per API nicht greifen? (Feld in der Bestellung, z. B. Versandprofil, oder Regel in der App nachbauen.) Mit SESES klären.
+- **Entwickler-API-Schlüssel** (`X-Billbee-Api-Key`): bei Billbee beantragen bzw. klären, ob SESES einen hat; Kosten?
+- **Testmöglichkeit** ohne echte, kostenpflichtige Labels; sonst Test mit echter Bestellung + Storno, gemeinsam mit SESES.
+- ZPL statt PDF möglich? Genaue API-Limits? Billbee-ID accountübergreifend eindeutig? (klärt SESES mit Billbee)
+- Von SESES noch nicht beantwortet: Artikelgewichte vollständig gepflegt? Über wessen Versandkonto laufen die Labels? Palettenkennzeichen „#PALETTE“/Tag „Palette“ einverstanden? Nur eine Versandmail bei mehreren Sendungsnummern? AVV?
 
 ## Vorgehen
 
 1. Demo in eine saubere Struktur überführen; Datenzugriff hinter einer Schnittstelle kapseln (Demo-Daten ↔ Supabase/Billbee austauschbar).
 2. Supabase anbinden (Tabellen: Kunden/Einstellungen, Bestellstatus der App, Protokoll).
-3. Billbee anbinden – erst lesend (Bestellungen, Notizen), dann Lieferschein-PDF und Status, zuletzt Labels (Test mit echter Bestellung + Storno).
+3. Billbee anbinden – erst lesend (Bestellungen, Notizen), dann Lieferschein-PDF und Status, zuletzt Labels. Schreibende Tests nur gemeinsam mit SESES (Robin); Label-Test mit echter Bestellung + Storno.
 4. Zebra Browser Print für den Labeldruck.
 5. Pilot mit SESES, danach Auswertung/Export ausbauen.
 
