@@ -2,6 +2,8 @@
 
 Fulfillment-App der Rodacher Fruchtsäfte GmbH (Ansprechpartner: Gabriel Möbus). Wir versenden für Kunden, die jeweils einen eigenen Billbee-Account haben. Die App ersetzt den bisherigen Ablauf (Lieferschein und Label gleichzeitig in Billbee drucken) durch: Lieferscheine zentral drucken → packen → Lieferschein scannen → Label kommt.
 
+GitHub-Repository: **`fulfill`** (veröffentlicht über GitHub Pages unter `<konto>.github.io/fulfill/`). Der Name der App in der Oberfläche bleibt „RoFru Scan“.
+
 Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeiter: große Schrift, klare Farben, wenig Text.
 
 ## Stand
@@ -13,7 +15,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 
 | Baustein | Umsetzung |
 | --- | --- |
-| Oberfläche | HTML/JS auf GitHub Pages, im Browser am Büro-PC und am Scan-Laptop |
+| Oberfläche | HTML/JS auf GitHub Pages (Repository `fulfill`), im Browser am Büro-PC und am Scan-Laptop |
 | Datenbank | Supabase, eigenes Projekt, Region EU (Frankfurt) |
 | Server-Teil | Supabase Edge Functions: sprechen mit der Billbee-API, halten Zugangsdaten |
 | Labeldruck | Zebra Browser Print am Scan-Laptop (Druck ohne Dialog) |

@@ -1,5 +1,7 @@
 # RoFru Scan
 
+Repository `fulfill` · später erreichbar über GitHub Pages unter `<konto>.github.io/fulfill/`
+
 Fulfillment-App der Rodacher Fruchtsäfte GmbH: Lieferscheine im Büro drucken, am Scan-Platz den Lieferschein scannen und das passende Versandlabel erhalten.
 
 ## Stand: Demo-Version
