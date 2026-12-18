@@ -1,0 +1,153 @@
+// Tests für die Billbee-Anbindung: Edge-Function-Modul (Umrechnung, Bremse, Wiederholung),
+// Bestellquelle der App und PDF-Zusammenstellung. Ohne Netz, Billbee wird nachgestellt.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+globalThis.PDFLib = require('../js/vendor/pdf-lib-1.17.1.min.js');
+for (const f of ['util', 'logic', 'data/schnittstelle', 'data/billbee-quelle', 'pdf', 'scan']) require('../js/' + f + '.js');
+const {logic: L, data, pdf, scan} = globalThis.RS;
+const bb = () => import('../supabase/functions/billbee/billbee.js');
+
+// Beispiel einer Billbee-Bestellung (Felder laut Billbee-API)
+const ORDER = {
+  BillBeeOrderId: 98765432101, OrderNumber: 'SES-1001', State: 3, CreatedAt: '2026-12-17T09:00:00Z',
+  ShippingProviderId: 11, ShippingProviderProductId: 22, ShippingProviderName: 'DHL', ShippingProviderProductName: 'Paket',
+  ShipWeightKg: 0, SellerComment: 'Grußkarte beilegen', Comments: [{Text: 'Bitte klingeln'}], Tags: ['Palette'],
+  ShippingAddress: {FirstName: 'Erika', LastName: 'Musterfrau', Street: 'Musterstraße', HouseNumber: '12', Zip: '96476', City: 'Bad Rodach'},
+  OrderItems: [
+    {Quantity: 2, Product: {SKU: 'K6', Title: 'Karton 6', Weight: 8400}},
+    {Quantity: 1, IsCoupon: true, Product: {SKU: 'GUTSCHEIN', Title: 'Gutschein', Weight: 0}}
+  ]
+};
+
+test('Billbee-Bestellung → Datenmodell der App', async () => {
+  const {mapOrder} = await bb();
+  const o = mapOrder(ORDER, 'seses');
+  assert.equal(o.id, '98765432101');
+  assert.equal(o.no, 'SES-1001');
+  assert.equal(o.status, 'bezahlt');
+  assert.equal(o.carrier, 'DHL');
+  assert.deepEqual([o.shipping.providerId, o.shipping.productId], [11, 22]);
+  assert.equal(o.items.length, 1, 'Gutschein zählt nicht');
+  assert.equal(o.weightKg, 16.8, 'Gewicht aus Artikeln, wenn Billbee kein Versandgewicht liefert');
+  assert.equal(o.note, 'Grußkarte beilegen · Bitte klingeln');
+  assert.equal(o.rcpt.street, 'Musterstraße 12');
+  assert.ok(L.isPalette(o, {}));
+});
+
+test('Gewicht fehlt, wenn ein Artikel kein Gewicht hat; Versandgewicht von Billbee hat Vorrang', async () => {
+  const {mapOrder} = await bb();
+  const ohne = mapOrder({...ORDER, OrderItems: [{Quantity: 1, Product: {SKU: 'X', Title: 'X', Weight: 0}}]}, 'seses');
+  assert.equal(ohne.weightKg, null);
+  assert.equal(mapOrder({...ORDER, ShipWeightKg: 33.62}, 'seses').weightKg, 33.6);
+});
+
+test('Status-Zuordnung', async () => {
+  const {appStatus} = await bb();
+  assert.deepEqual([2, 3, 16, 4, 8, 6, 1].map(appStatus), ['bestaetigt', 'bezahlt', 'fulfillment', 'versendet', 'storniert', 'storniert', 'andere']);
+});
+
+function fakeFetch(responses) {
+  const calls = [];
+  const fn = async (url, init) => {
+    calls.push({url, init});
+    const r = responses.shift() || {status: 200, body: {Data: {}}};
+    return {status: r.status, ok: r.status >= 200 && r.status < 300, headers: {get: () => null},
+            text: async () => JSON.stringify(r.body || {})};
+  };
+  return {fn, calls};
+}
+
+test('Billbee-Client: Header, Bremse 2/s je Endpunkt, Wiederholung bei 429', async () => {
+  const {createBillbeeClient} = await bb();
+  let clock = 0; const slept = [];
+  const f = fakeFetch([{status: 429}, {status: 200, body: {Data: ORDER}}, {status: 200, body: {Data: ORDER}}]);
+  const c = createBillbeeClient({apiKey: 'KEY', user: 'u@x.de', password: 'pw', fetch: f.fn,
+    now: () => clock, sleep: async ms => { slept.push(ms); clock += ms; }});
+  await c.order('1');
+  await c.order('2');
+  assert.equal(f.calls.length, 3);
+  assert.equal(f.calls[0].init.headers['X-Billbee-Api-Key'], 'KEY');
+  assert.equal(f.calls[0].init.headers.Authorization, 'Basic ' + Buffer.from('u@x.de:pw').toString('base64'));
+  assert.ok(slept.includes(1000), 'nach 429 gewartet');
+  assert.ok(slept.filter(ms => ms > 0 && ms <= 550).length >= 1, 'zweiter Aufruf desselben Endpunkts gebremst');
+});
+
+test('Billbee-Client: Lieferschein, Label, verständliche Fehler', async () => {
+  const {createBillbeeClient} = await bb();
+  const f = fakeFetch([
+    {status: 200, body: {Data: {PDFData: 'UERG'}}},
+    {status: 200, body: {Data: {ShippingId: '00340434', Carrier: 'DHL', LabelDataPdf: 'TEFCRUw='}}},
+    {status: 429}, {status: 429}, {status: 429}, {status: 429},
+    {status: 401}
+  ]);
+  const c = createBillbeeClient({apiKey: 'K', user: 'u', password: 'p', fetch: f.fn, sleep: async () => {}});
+  assert.equal(await c.deliveryNote('5'), 'UERG');
+  assert.match(f.calls[0].url, /\/orders\/CreateDeliveryNote\/5\?includePdf=true$/);
+  const l = await c.label('5', {providerId: 11, productId: 22, weightKg: 16.8});
+  assert.deepEqual(l, {tracking: '00340434', carrier: 'DHL', pdf: 'TEFCRUw='});
+  assert.deepEqual(JSON.parse(f.calls[1].init.body), {OrderId: 5, ProviderId: 11, ProductId: 22, WeightInGram: 16800, ChangeStateToSend: false});
+  await assert.rejects(c.deliveryNote('5'), /erst nach 5 Minuten/);
+  await assert.rejects(c.setState('5', 16), /Zugang abgelehnt/);
+});
+
+// ---------- Bestellquelle der App ----------
+function fakeClient(handler) {
+  const calls = [];
+  return {calls, functions: {invoke: async (name, {body}) => { calls.push({name, body}); return handler(body); }}};
+}
+
+test('Bestellquelle Billbee: Aufrufe der Edge Function und Fehlertexte', async () => {
+  const {mapOrder} = await bb();
+  const o = mapOrder(ORDER, 'seses');
+  const client = fakeClient(b => {
+    if (b.aktion === 'scan') return {data: {bestellungen: [o]}, error: null};
+    if (b.aktion === 'lieferschein') return {data: {pdf: 'UERG'}, error: null};
+    if (b.aktion === 'label') return {data: {tracking: 'T1', carrier: 'DHL', pdf: 'TA=='}, error: null};
+    return {data: null, error: {message: 'Edge Function returned a non-2xx status code',
+      context: {json: async () => ({fehler: 'Billbee: Zugang abgelehnt'})}}};
+  });
+  const q = data.checkQuelle(data.createBillbeeQuelle({client}));
+  assert.equal((await q.findOrdersByCode(' 98765432101 '))[0].no, 'SES-1001');
+  assert.deepEqual(await q.getDeliveryNote(o), {kind: 'pdf', base64: 'UERG'});
+  const l = await q.createLabel(o, {weightKg: 16.8});
+  assert.equal(l.tracking, 'T1');
+  assert.deepEqual(client.calls.find(c => c.body.aktion === 'label').body,
+    {aktion: 'label', kunde: 'seses', id: '98765432101', providerId: 11, productId: 22, gewichtKg: 16.8});
+  await assert.rejects(q.setStatus(o, 'fulfillment'), /Zugang abgelehnt/);
+  await assert.rejects(q.createLabel({...o, shipping: {}}, {weightKg: 1}), /Versanddienst fehlt/);
+});
+
+test('Scan-Platz: fehlender Versanddienst und nicht freigegebener Status → rot', async () => {
+  const {mapOrder} = await bb();
+  const orders = [mapOrder({...ORDER, ShippingProviderId: null}, 'seses'), mapOrder({...ORDER, BillBeeOrderId: 5, State: 1}, 'seses')];
+  const ds = {findOrdersByCode: async c => orders.filter(o => o.id === c), addLog: async () => {}};
+  const st = scan.createScanStation({ds, onChange: () => {}, printLabels: () => {}, customerOf: () => L.withDefaults({name: 'SESES'})});
+  // Tag „Palette“ entfernen, damit der Paketweg geprüft wird
+  orders.forEach(o => { o.tags = []; o.note = ''; });
+  await st.simulate('98765432101');
+  assert.equal(st.state.panel.t, 'Versanddienst fehlt');
+  await st.simulate('5');
+  assert.equal(st.state.panel.t, 'Nicht freigegeben');
+});
+
+// ---------- PDF ----------
+async function onePagePdf(text) {
+  const {PDFDocument, StandardFonts} = globalThis.PDFLib;
+  const d = await PDFDocument.create();
+  const p = d.addPage([283, 425]);
+  p.drawText(text, {x: 20, y: 400, size: 12, font: await d.embedFont(StandardFonts.Helvetica)});
+  return Buffer.from(await d.save()).toString('base64');
+}
+
+test('PDF: Trennblatt plus Original-Lieferscheine in einem Dokument, Seiten unverändert', async () => {
+  const ls1 = await onePagePdf('Lieferschein 1'), ls2 = await onePagePdf('Lieferschein 2');
+  const orders = [{no: '1001', note: 'Hinweis mit Umlauten äöüß und Emoji 🍎', weightKg: 30, items: [], rcpt: {name: 'Erika', city: 'Coburg'}}];
+  const bytes = await pdf.build([
+    {sep: {stack: L.STACKS[1], orders, custOf: () => L.withDefaults({name: 'SESES'})}},
+    {kind: 'pdf', base64: ls1}, {kind: 'pdf', base64: ls2}
+  ], Date.UTC(2026, 11, 18));
+  const doc = await globalThis.PDFLib.PDFDocument.load(bytes);
+  assert.equal(doc.getPageCount(), 3);
+  assert.deepEqual(doc.getPage(1).getSize(), {width: 283, height: 425}, 'Original-Seite unverändert übernommen');
+});

@@ -183,6 +183,9 @@
         }
       },
 
+      // Einrichtung: Status-IDs, Versanddienste, Versandfelder einer Bestellung (nur Billbee)
+      diagnose: quelle.diagnose ? (kunde, id) => quelle.diagnose(kunde, id) : undefined,
+
       // Demo-Bestellungen nachlegen, solange die Quelle eine Demo ist
       addDemoOrders: quelle.addDemoOrders ? n => quelle.addDemoOrders(n) : undefined
     };
