@@ -37,14 +37,26 @@ function publishableKey(): string {
   return Deno.env.get('SUPABASE_ANON_KEY') || '';
 }
 
+// Secrets lesen; Leerzeichen/Zeilenumbrüche am Rand (z. B. beim Einfügen) werden entfernt
+const env = (name: string) => (Deno.env.get(name) || '').trim();
+function secretsFor(p: string) {
+  const userName = env(`BILLBEE_${p}_USER`) ? `BILLBEE_${p}_USER` : 'BILLBEE_USER';
+  const pwName = env(`BILLBEE_${p}_API_PASSWORD`) ? `BILLBEE_${p}_API_PASSWORD` : 'BILLBEE_API_PASSWORD';
+  return {apiKey: env('BILLBEE_API_KEY'), user: env(userName), password: env(pwName), userName, pwName};
+}
+// Für die Diagnose: nur Form der Secrets, nie ihr Inhalt
+function secretInfo(name: string, wert: string) {
+  const roh = Deno.env.get(name) || '';
+  return {name, gesetzt: !!wert, laenge: wert.length, leerzeichenAmRand: roh !== roh.trim(),
+          enthaeltLeerzeichen: /\s/.test(wert)};
+}
+
 // Billbee-Zugang je Kunde: erst kundeneigene Secrets, sonst die allgemeinen
 const clients = new Map<string, ReturnType<typeof createBillbeeClient>>();
 function billbeeFor(secretName: string) {
   const p = String(secretName || '').toUpperCase().replace(/[^A-Z0-9_]/g, '');
   if (clients.has(p)) return clients.get(p)!;
-  const apiKey = Deno.env.get('BILLBEE_API_KEY');
-  const user = Deno.env.get(`BILLBEE_${p}_USER`) || Deno.env.get('BILLBEE_USER');
-  const password = Deno.env.get(`BILLBEE_${p}_API_PASSWORD`) || Deno.env.get('BILLBEE_API_PASSWORD');
+  const {apiKey, user, password} = secretsFor(p);
   if (!apiKey || !user || !password) throw new BillbeeError('Billbee-Zugangsdaten fehlen in den Supabase-Secrets', 500);
   const c = createBillbeeClient({apiKey, user, password});
   clients.set(p, c);
@@ -119,6 +131,13 @@ Deno.serve(async (req: Request) => {
       // Für die Einrichtung: Status-IDs und Versanddienste des Accounts, Versandfelder einer Bestellung
       case 'diagnose': {
         const k = needKunde(), bb = billbeeFor(k.billbee_secret);
+        const sec = secretsFor(String(k.billbee_secret || '').toUpperCase().replace(/[^A-Z0-9_]/g, ''));
+        const zugang = {
+          apiKey: {...secretInfo('BILLBEE_API_KEY', sec.apiKey),
+                   siehtAusWieEntwicklerSchluessel: /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(sec.apiKey)},
+          benutzer: {...secretInfo(sec.userName, sec.user), istEmail: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(sec.user)},
+          passwort: secretInfo(sec.pwName, sec.password)
+        };
         // Jeder Aufruf einzeln: ein Fehler stoppt die übrigen nicht
         const versuch = async (path: string) => {
           try { const r = await bb.call('GET', path); return r; }
@@ -142,7 +161,7 @@ Deno.serve(async (req: Request) => {
           const o = await bb.order(id);
           if (o) { const m = mapOrder(o, k.id); bestellung = {id: m.id, no: m.no, status: m.status, billbeeState: m.billbeeState, shipping: m.shipping, weightKg: m.weightKg}; }
         }
-        return json(req, {listenTest, status, versand, bestellung});
+        return json(req, {zugang, listenTest, status, versand, bestellung});
       }
       default:
         return json(req, {fehler: 'Unbekannte Aktion'}, 400);
