@@ -56,7 +56,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 ## Fachliche Entscheidungen (verbindlich)
 
 **Welche Bestellungen**
-- Als „Neu“ gelten nur Billbee-Bestellungen mit Status **Bestätigt** oder **Bezahlt**. Alle anderen Status ignorieren.
+- Als „Neu“ gelten nur Billbee-Bestellungen mit Status **Bestätigt**. „Bezahlt“ und alle anderen Status ignorieren (Entscheidung Gabriel, 18.12.2026; vorher Bestätigt oder Bezahlt).
 - Beim Scan immer den aktuellen Billbee-Status prüfen; storniert → rot, nicht versenden.
 
 **Status in Billbee**

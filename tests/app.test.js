@@ -184,7 +184,7 @@ test('Supabase: ohne Statuswechsel bleibt Billbee unverändert, die App zeigt tr
   const {quelle, ds} = supa(false);
   const o = (await ds.listOrders()).find(x => x.no === '10451');
   await ds.markPrinted([o]);
-  assert.equal((await quelle.findOrdersByCode(o.id))[0].status, 'bezahlt');
+  assert.equal((await quelle.findOrdersByCode(o.id))[0].status, 'bestaetigt');
   assert.equal((await ds.findOrdersByCode(o.id))[0].status, 'fulfillment');
 });
 

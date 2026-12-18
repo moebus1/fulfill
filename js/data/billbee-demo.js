@@ -24,7 +24,7 @@
     const init = () => {
       // Startzustand: alle Demo-Bestellungen noch unbearbeitet in Billbee
       const orders = D.demoOrders().map(billbeeOnly);
-      orders.forEach(o => { if (o.status === 'fulfillment') o.status = 'bezahlt'; });
+      orders.forEach(o => { if (o.status === 'fulfillment') o.status = 'bestaetigt'; });
       return {orders, nextNo: D.FIRST_NEW_NO};
     };
     S = load() || init();
