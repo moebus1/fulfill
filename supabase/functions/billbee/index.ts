@@ -119,14 +119,30 @@ Deno.serve(async (req: Request) => {
       // Für die Einrichtung: Status-IDs und Versanddienste des Accounts, Versandfelder einer Bestellung
       case 'diagnose': {
         const k = needKunde(), bb = billbeeFor(k.billbee_secret);
-        const status = await bb.call('GET', '/enums/orderstates');
-        const versand = await bb.call('GET', '/shipment/shippingproviders');
+        // Jeder Aufruf einzeln: ein Fehler stoppt die übrigen nicht
+        const versuch = async (path: string) => {
+          try { const r = await bb.call('GET', path); return r; }
+          catch (e) { return {fehler: e instanceof Error ? e.message : String(e)}; }
+        };
+        // Bestellliste mit verschiedenen Parametern, um eine Ablehnung (Fehler 400) einzugrenzen
+        const heute = new Date(); heute.setUTCHours(0, 0, 0, 0);
+        const tag = heute.toISOString().replace(/\.\d+Z$/, 'Z');
+        const listenTest: Record<string, string> = {};
+        for (const q of ['pageSize=1', 'page=1&pageSize=1', 'orderStateId=2&pageSize=1',
+                         'orderStateId=2&orderStateId=16&pageSize=1', 'orderStateId%5B%5D=2&pageSize=1',
+                         'pageSize=250&page=1', 'modifiedAtMin=' + encodeURIComponent(tag) + '&pageSize=1',
+                         'minOrderDate=' + encodeURIComponent(tag) + '&pageSize=1']) {
+          const r = await versuch('/orders?' + q);
+          listenTest[q] = r && r.fehler ? r.fehler : 'ok (' + ((r && r.Data) || []).length + ' Bestellungen, ' + ((r && r.Paging && r.Paging.TotalRows) ?? '?') + ' gesamt)';
+        }
+        const status = await versuch('/enums/orderstates');
+        const versand = await versuch('/shipment/shippingproviders');
         let bestellung = null;
         if (id) {
           const o = await bb.order(id);
           if (o) { const m = mapOrder(o, k.id); bestellung = {id: m.id, no: m.no, status: m.status, billbeeState: m.billbeeState, shipping: m.shipping, weightKg: m.weightKg}; }
         }
-        return json(req, {status, versand, bestellung});
+        return json(req, {listenTest, status, versand, bestellung});
       }
       default:
         return json(req, {fehler: 'Unbekannte Aktion'}, 400);
