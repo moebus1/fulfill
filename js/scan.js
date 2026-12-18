@@ -89,6 +89,12 @@
         return recent(o.no, 'red', 'storniert');
       }
 
+      if (!L.inScope(o, deps.minDate)) {
+        state.armed = null;
+        panel('red', 'Alte Bestellung', `${tag} ist vom ${new Date(L.orderDate(o)).toLocaleDateString('de-DE')} – vor dem Start der App`, 'Nicht über die App versenden. Büro informieren.', 'err');
+        return recent(o.no, 'red', 'vor Stichtag');
+      }
+
       if (!L.scannable(o)) {
         state.armed = null;
         panel('red', 'Nicht freigegeben', `${tag} hat in Billbee den Status „${esc(o.billbeeState || o.status)}“`, 'Nur Bestätigt, Im Fulfillment oder Versendet. Büro informieren.', 'err');

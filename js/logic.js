@@ -20,6 +20,9 @@
 
   // Nur „Bestätigt“ gilt als neu (Entscheidung 18.12.2026: „Bezahlt“ wird ignoriert)
   const isNew = o => o.status === 'bestaetigt';
+  // Stichtag (js/config.js „bestellungenAb“): ältere Bestellungen ignoriert die App. Ohne Datum: zählt mit.
+  const orderDate = o => o.ordered || o.created || null;
+  const inScope = (o, minMs) => !minMs || !orderDate(o) || orderDate(o) >= minMs;
   const qtySum = o => o.items.reduce((a, i) => a + i.qty, 0);
   const activeShip = o => (o.shipments || []).filter(s => s.active);
 
@@ -120,7 +123,7 @@
 
   RS.logic = {
     STATUS, CUSTOMER_DEFAULTS, withDefaults, STACKS,
-    isNew, qtySum, activeShip, orderWeight, missingWeightItems,
+    isNew, orderDate, inScope, qtySum, activeShip, orderWeight, missingWeightItems,
     isPalette, paletteWarn, goesOnPalette, pkgCount, splitWeights, extraWeight,
     flags, shippingMissing, scannable, stackOf, mainSku, sortForPrint, groupStacks, stats, csv,
     DOUBLE_SCAN_MS, NOTE_CONFIRM_MS, EXTRA_CONFIRM_MS, isDoubleScan, dayStart

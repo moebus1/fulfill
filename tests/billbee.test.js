@@ -154,6 +154,21 @@ test('Scan-Platz: fehlender Versanddienst und nicht freigegebener Status (auch â
   assert.equal(st.state.panel.t, 'Nicht freigegeben');
 });
 
+test('Stichtag: Ã¤ltere Bestellungen nicht in der App, am Scan-Platz rot', async () => {
+  const {mapOrder} = await bb();
+  const min = Date.parse('2026-12-15T00:00:00');
+  const alt = mapOrder({...ORDER, State: 2, OrderDate: '2026-12-10T09:00:00Z'}, 'seses');
+  const neu = mapOrder({...ORDER, BillBeeOrderId: 7, State: 2, OrderDate: '2026-12-16T09:00:00Z'}, 'seses');
+  assert.equal(alt.ordered, Date.parse('2026-12-10T09:00:00Z'));
+  assert.equal(L.inScope(alt, min), false);
+  assert.equal(L.inScope(neu, min), true);
+  assert.equal(L.inScope(alt, null), true);
+  const ds = {findOrdersByCode: async c => [alt, neu].filter(o => o.id === c), addLog: async () => {}};
+  const st = scan.createScanStation({ds, minDate: min, onChange: () => {}, printLabels: () => {}, customerOf: () => L.withDefaults({name: 'SESES'})});
+  await st.simulate(alt.id);
+  assert.equal(st.state.panel.t, 'Alte Bestellung');
+});
+
 // ---------- PDF ----------
 async function onePagePdf(text) {
   const {PDFDocument, StandardFonts} = globalThis.PDFLib;

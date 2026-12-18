@@ -9,6 +9,7 @@
   RS.config = {
     supabaseUrl: 'https://hlhoybmqixhokxphpujs.supabase.co',
     supabaseKey: 'sb_publishable_o7HfkJBd5P11nQy_5gny6Q_5JTUZFLK',  // Publishable Key (öffentlich)
+    bestellungenAb: '2026-12-15',   // ältere Bestellungen zeigt die App nicht und versendet sie nicht
     bestellquelle: 'billbee'   // 'billbee' = echte Bestellungen über die Edge Function; 'demo' = erfundene Bestellungen
   };
 })(globalThis.RS = globalThis.RS || {});

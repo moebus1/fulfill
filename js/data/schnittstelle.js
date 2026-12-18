@@ -23,7 +23,8 @@
      id            Billbee-ID (interne Bestell-ID). Steht im Barcode des Lieferscheins.
      no            Bestellnummer (nur Anzeige)
      customerId    Kunde
-     created       Eingang (ms)
+     created       Eingang in Billbee (ms)
+     ordered       Bestelldatum (ms), sonst wie created
      status        'bestaetigt' | 'bezahlt' | 'fulfillment' | 'versendet' | 'storniert'
      carrier       'DHL' | 'UPS' – legt das System des Kunden fest, die App wählt nicht
      items         [{sku, name, qty, weightKg}]   weightKg null = Gewicht fehlt
