@@ -73,6 +73,19 @@ export class BillbeeError extends Error {
   constructor(message, status) { super(message); this.status = status; }
 }
 
+// Fehlertext aus der Billbee-Antwort (JSON oder Klartext), gekürzt; enthält keine Zugangsdaten
+export function errorDetail(json, text) {
+  if (json && typeof json === 'object') {
+    const parts = [json.ErrorMessage, json.Message, json.ErrorDescription, json.error_description, json.error]
+      .filter(x => typeof x === 'string' && x);
+    if (json.ModelState && typeof json.ModelState === 'object')
+      for (const [k, v] of Object.entries(json.ModelState)) parts.push(k + ': ' + [].concat(v).join(', '));
+    if (parts.length) return parts.join(' · ').slice(0, 300);
+  }
+  const t = String(text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return t ? t.slice(0, 300) : 'keine Angabe von Billbee';
+}
+
 /* opts: apiKey, user, password, fetch, sleep(ms), now() */
 export function createBillbeeClient(opts) {
   const fetchFn = opts.fetch || globalThis.fetch;
@@ -108,7 +121,7 @@ export function createBillbeeClient(opts) {
         const msg = res.status === 429 ? 'Billbee: zu viele Anfragen, bitte kurz warten'
           : res.status === 401 || res.status === 403 ? 'Billbee: Zugang abgelehnt (API-Schlüssel, Benutzer oder Passwort prüfen)'
           : res.status === 404 ? 'Billbee: nicht gefunden'
-          : 'Billbee: Fehler ' + res.status + (json && (json.ErrorMessage || json.Message) ? ' – ' + (json.ErrorMessage || json.Message) : '');
+          : 'Billbee: Fehler ' + res.status + ' bei ' + key + ' – ' + errorDetail(json, text);
         throw new BillbeeError(msg, res.status);
       }
       if (json && json.ErrorMessage) throw new BillbeeError('Billbee: ' + json.ErrorMessage, res.status);
@@ -131,7 +144,7 @@ export function createBillbeeClient(opts) {
         }
       };
       await page([STATE.BESTAETIGT, STATE.IM_FULFILLMENT].map(s => 'orderStateId=' + s).join('&'));
-      await page('orderStateId=' + STATE.VERSENDET + '&modifiedAtMin=' + encodeURIComponent(sinceIso));
+      await page('orderStateId=' + STATE.VERSENDET + '&modifiedAtMin=' + encodeURIComponent(String(sinceIso).replace(/\.\d+Z$/, 'Z')));
       return out;
     },
     async order(id) {

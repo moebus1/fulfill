@@ -99,6 +99,16 @@ test('Billbee-Client: offene Bestellungen nur mit Status Bestätigt und Im Fulfi
   const states = u => [...new URL(u).searchParams.getAll('orderStateId')];
   assert.deepEqual(states(f.calls[0].url), ['2', '16']);
   assert.deepEqual(states(f.calls[1].url), ['4']);
+  assert.equal(new URL(f.calls[1].url).searchParams.get('modifiedAtMin'), '2026-12-18T00:00:00Z');
+});
+
+test('Billbee-Client: Fehlermeldung nennt Endpunkt und Billbee-Text', async () => {
+  const {createBillbeeClient, errorDetail} = await bb();
+  const f = fakeFetch([{status: 400, body: {Message: 'The request is invalid.', ModelState: {pageSize: ['zu groß']}}}]);
+  const c = createBillbeeClient({apiKey: 'K', user: 'u', password: 'p', fetch: f.fn, sleep: async () => {}});
+  await assert.rejects(c.openOrders('2026-12-18T00:00:00.000Z'), /Fehler 400 bei GET \/orders – The request is invalid\. · pageSize: zu groß/);
+  assert.equal(errorDetail(null, '<html><body>Bad  Request</body></html>'), 'Bad Request');
+  assert.equal(errorDetail(null, ''), 'keine Angabe von Billbee');
 });
 
 // ---------- Bestellquelle der App ----------
