@@ -12,6 +12,8 @@
   // Projekt-URL ohne angehängten Pfad (z. B. „/rest/v1/“ aus dem Dashboard kopiert)
   const supabaseUrl = String(cfg.supabaseUrl || '').trim().replace(/\/(rest|auth)\/v1\/?$/, '').replace(/\/+$/, '');
   const useSupabase = !!(supabaseUrl && cfg.supabaseKey);
+  // Stichtag: nur Bestellungen ab diesem Tag (Ortszeit), z. B. '2026-12-15'
+  const minDate = /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.bestellungenAb || '')) ? new Date(cfg.bestellungenAb + 'T00:00:00').getTime() : null;
   let client = null, ds = null, station = null, user = null;
 
   function createQuelle() {
@@ -47,7 +49,7 @@
     ctx.loadError = errs.length ? errs.join(' · ') : '';
     if (cu.status === 'rejected') throw cu.reason;
     const customers = cu.value;
-    ctx.customers = customers; ctx.orders = or.status === 'fulfilled' ? or.value : []; ctx.log = lg.status === 'fulfilled' ? lg.value : [];
+    ctx.customers = customers; ctx.orders = or.status === 'fulfilled' ? or.value.filter(o => L.inScope(o, minDate)) : []; ctx.log = lg.status === 'fulfilled' ? lg.value : [];
     if (!customers.some(c => c.id === device.customerId)) { device.customerId = customers.length ? customers[0].id : null; saveDevice(); }
     ctx.cust = customerOf(device.customerId);
   }
@@ -79,7 +81,7 @@
                         canReset: typeof ds.reset === 'function', canDiagnose: typeof ds.diagnose === 'function',
                         source: ds.label || ''});
     station = RS.scan.createScanStation({
-      ds, beep,
+      ds, beep, minDate,
       customerOf,
       onChange: () => { refreshAndRender(); },
       printLabels: docs => { if (device.printMode === 'dialog' && docs.length) RS.print.printDocs(docs, 'label').catch(showError); }
@@ -256,6 +258,13 @@
     if (k === 'name' && !String(v).trim()) return;
     ds.saveCustomer({id: ctx.cust.id, [k]: v}).then(refreshAndRender).catch(showError);
   });
+  // Büro: Listen alle 2 Minuten frisch aus Billbee holen (nicht während Druck oder Eingabe)
+  setInterval(() => {
+    if (!ds || view() !== 'buero' || document.hidden || document.getElementById('busy')) return;
+    const a = document.activeElement;
+    if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    refreshAndRender();
+  }, 120000);
   // Fokus am Scan-Platz halten (Scanner tippt wie eine Tastatur)
   setInterval(() => {
     if (view() === 'scan' && document.activeElement === document.body) { const i = $('#scanin'); if (i) i.focus(); }

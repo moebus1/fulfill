@@ -2,21 +2,26 @@
    Reine HTML-Erzeugung aus dem Zwischenstand der App (ctx). Kein Datenzugriff, keine Ereignisse. */
 (function (RS) {
   'use strict';
-  const {esc, fmtKg, fmtDT, isToday, isoDay, age} = RS.util;
+  const {esc, fmtKg, fmtDT, fmtD, isToday, isoDay, age} = RS.util;
   const L = RS.logic;
 
   const chips = (o, cust) => L.flags(o, cust).map(([c, t]) => `<span class="chip ${c}">${esc(t)}</span>`).join('');
 
-  function orderCells(o, cust) {
-    return `<td class="nowrap"><b>${esc(o.no)}</b><div class="muted">${esc(L.STATUS[o.status])}</div></td>
-      <td class="nowrap">${fmtDT(o.created)}</td>
-      <td>${esc(o.rcpt.name)}<div class="muted">${esc(o.rcpt.zip)} ${esc(o.rcpt.city)}</div></td>
-      <td>${o.items.map(i => `${i.qty} × ${esc(i.name)}`).join('<br>')}</td>
+  // Laufende Nummer je Liste; die lange Bestellnummer steht nur im Tooltip
+  const nr = (o, i) => `<td class="nowrap lfd" title="Bestellnummer ${esc(o.no)} · Billbee-ID ${esc(o.id)}">${i + 1}</td>`;
+  // Inhalt kompakt in einer Zeile, ohne Preise
+  const inhalt = o => o.items.map(i => `<span class="nowrap" title="${esc(i.sku)}">${i.qty}× ${esc(i.name)}</span>`).join(' · ');
+  function orderCells(o, cust, i) {
+    const d = L.orderDate(o);
+    return `${nr(o, i)}
+      <td class="nowrap">${d ? fmtD(d) : '–'}</td>
+      <td>${esc(o.rcpt.name)}</td>
+      <td>${inhalt(o)}</td>
       <td class="nowrap">${fmtKg(o.weightKg)}</td>
       <td>${esc(o.carrier)}</td>
-      <td>${chips(o, cust)}${o.note ? `<div class="note">${esc(o.note)}</div>` : ''}</td>`;
+      <td>${o.note ? `<div class="note">${esc(o.note)}</div>` : ''}${chips(o, cust)}</td>`;
   }
-  const HEAD = '<th>Bestellung</th><th>Eingang</th><th>Empfänger</th><th>Artikel</th><th>Gewicht</th><th>Versand</th><th>Vermerke</th>';
+  const HEAD = '<th>Nr.</th><th>Bestelldatum</th><th>Empfänger</th><th>Inhalt</th><th>Gewicht</th><th>Versand</th><th>Notiz / Vermerke</th>';
 
   // Büro: Listen, Lieferscheindruck, Übergabeliste
   function buero(ctx) {
@@ -29,7 +34,7 @@
     mine.forEach(o => L.activeShip(o).forEach(s => { if (isToday(s.at)) { pk++; byCar[s.carrier] = (byCar[s.carrier] || 0) + 1; } }));
     const pal = mine.filter(o => isToday(o.paletteAt)).length;
     const table = (list, extraHead, extraCell) => list.length
-      ? `<table><thead><tr>${HEAD}${extraHead}</tr></thead><tbody>${list.map(o => `<tr>${orderCells(o, cust)}${extraCell(o)}</tr>`).join('')}</tbody></table>`
+      ? `<table><thead><tr>${HEAD}${extraHead}</tr></thead><tbody>${list.map((o, i) => `<tr>${orderCells(o, cust, i)}${extraCell(o)}</tr>`).join('')}</tbody></table>`
       : '<div class="empty">Keine Bestellungen.</div>';
     const stackHint = L.groupStacks(neu, () => cust).map(g => `${g.stack.title} (${g.orders.length})`).join(' · ');
     return `
@@ -47,18 +52,18 @@
       ${ctx.canAddDemo ? '<button data-act="demo-add">Demo: 3 neue Bestellungen erzeugen</button>' : ''}
     </div>
     ${neu.length ? `<div class="hint" style="margin-top:-6px">Druckreihenfolge: ${stackHint} – jeder Stapel mit internem Trennblatt.</div>` : ''}
-    <h2>Neu <span class="n">– noch kein Lieferschein gedruckt</span></h2>
-    ${table(neu, '<th></th>', o => `<td><button class="small" data-act="print-one" data-id="${esc(o.id)}">LS drucken</button></td>`)}
-    <h2>Im Fulfillment <span class="n">– Lieferschein gedruckt, noch nicht versendet</span></h2>
-    ${table(inArb, '<th>Gedruckt</th><th></th>', o => `<td class="nowrap">${o.printedAt ? age(o.printedAt) : '–'}</td><td><button class="small" data-act="print-one" data-id="${esc(o.id)}">Nachdrucken</button></td>`)}
-    <h2>Spedition offen <span class="n">– DSV-Auftrag anlegen, dann Sendungsnummer eintragen</span></h2>
-    ${table(sped, '<th>DSV-Sendungsnummer</th>', o => `<td class="nowrap"><input type="text" id="dsv-${esc(o.id)}" placeholder="Sendungsnr." size="14"> <button class="small" data-act="dsv-done" data-id="${esc(o.id)}">Versendet</button></td>`)}
-    <h2>Heute versendet</h2>
-    ${today.length ? `<table><thead><tr><th>Bestellung</th><th>Empfänger</th><th>Versand</th><th>Sendungsnummern</th><th>Zeit</th></tr></thead><tbody>${
-      today.map(o => `<tr><td><b>${esc(o.no)}</b></td><td>${esc(o.rcpt.name)}</td>
+    <section class="sec sec-neu"><h2>Neu <span class="n">– noch kein Lieferschein gedruckt</span></h2>
+    ${table(neu, '<th></th>', o => `<td><button class="small" data-act="print-one" data-id="${esc(o.id)}">LS drucken</button></td>`)}</section>
+    <section class="sec sec-ful"><h2>Im Fulfillment <span class="n">– Lieferschein gedruckt, noch nicht versendet</span></h2>
+    ${table(inArb, '<th>Gedruckt</th><th></th>', o => `<td class="nowrap">${o.printedAt ? age(o.printedAt) : '–'}</td><td><button class="small" data-act="print-one" data-id="${esc(o.id)}">Nachdrucken</button></td>`)}</section>
+    <section class="sec"><h2>Spedition offen <span class="n">– DSV-Auftrag anlegen, dann Sendungsnummer eintragen</span></h2>
+    ${table(sped, '<th>DSV-Sendungsnummer</th>', o => `<td class="nowrap"><input type="text" id="dsv-${esc(o.id)}" placeholder="Sendungsnr." size="14"> <button class="small" data-act="dsv-done" data-id="${esc(o.id)}">Versendet</button></td>`)}</section>
+    <section class="sec sec-ver"><h2>Heute versendet</h2>
+    ${today.length ? `<table><thead><tr><th>Nr.</th><th>Empfänger</th><th>Inhalt</th><th>Versand</th><th>Sendungsnummern</th><th>Zeit</th></tr></thead><tbody>${
+      today.map((o, i) => `<tr>${nr(o, i)}<td>${esc(o.rcpt.name)}</td><td>${inhalt(o)}</td>
         <td>${o.dsv ? 'Spedition (DSV)' : `${esc(o.carrier)} · ${L.activeShip(o).length} Paket(e)`}</td>
         <td>${o.dsv ? esc(o.dsv) : L.activeShip(o).map(s => esc(s.tracking)).join('<br>')}</td>
-        <td class="nowrap">${fmtDT(o.dsvAt || o.shippedAt)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Heute noch nichts versendet.</div>'}
+        <td class="nowrap">${fmtDT(o.dsvAt || o.shippedAt)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Heute noch nichts versendet.</div>'}</section>
     `;
   }
 

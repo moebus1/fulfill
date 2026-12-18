@@ -48,6 +48,7 @@ export function mapOrder(o, customerId) {
     no: o.OrderNumber || String(o.BillBeeOrderId),
     customerId,
     created: o.CreatedAt ? Date.parse(o.CreatedAt) : null,
+    ordered: o.OrderDate ? Date.parse(o.OrderDate) : (o.CreatedAt ? Date.parse(o.CreatedAt) : null),
     status: appStatus(o.State),
     billbeeState: o.State,
     carrier: o.ShippingProviderName || '',

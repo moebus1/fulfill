@@ -57,6 +57,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 
 **Welche Bestellungen**
 - Als „Neu“ gelten nur Billbee-Bestellungen mit Status **Bestätigt**. „Bezahlt“ und alle anderen Status ignorieren (Entscheidung Gabriel, 18.12.2026; vorher Bestätigt oder Bezahlt).
+- Stichtag: nur Bestellungen ab **15.12.2026** (Bestelldatum; `bestellungenAb` in `js/config.js`). Ältere zeigt die App nicht, am Scan-Platz rot „Alte Bestellung“ (Entscheidung Gabriel, 18.12.2026).
 - Beim Scan immer den aktuellen Billbee-Status prüfen; storniert → rot, nicht versenden.
 
 **Status in Billbee**
@@ -92,6 +93,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 
 **Büro-Ansicht**
 - Listen: Neu · Im Fulfillment (mit Alter, „seit gestern“) · Spedition offen · Heute versendet. Notizen/Palette/Paketanzahl als Vermerke in der Liste.
+- Listen farbig hinterlegt (Neu rosa, Im Fulfillment blau, Heute versendet grün), laufende Nummer je Liste statt der langen Bestellnummer (die steht im Tooltip). Spalten: Bestelldatum, Empfänger, Inhalt kompakt ohne Preise, Gewicht, Versand, Notiz. Listen aktualisieren sich alle 2 Minuten aus Billbee.
 - Nachdruck einzelner Lieferscheine, Übergabeliste je Versanddienst für den Fahrer.
 
 **Protokoll / Abrechnung**
