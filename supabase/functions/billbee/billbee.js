@@ -119,7 +119,7 @@ export function createBillbeeClient(opts) {
   return {
     call,
 
-    // Offene Bestellungen (Bestätigt, Bezahlt, Im Fulfillment) und heute versendete
+    // Offene Bestellungen (Bestätigt, Im Fulfillment; „Bezahlt“ wird ignoriert) und heute versendete
     async openOrders(sinceIso) {
       const out = [];
       const page = async q => {
@@ -130,7 +130,7 @@ export function createBillbeeClient(opts) {
           if (!pg || p >= (pg.TotalPages || 1)) break;
         }
       };
-      await page([STATE.BESTAETIGT, STATE.BEZAHLT, STATE.IM_FULFILLMENT].map(s => 'orderStateId=' + s).join('&'));
+      await page([STATE.BESTAETIGT, STATE.IM_FULFILLMENT].map(s => 'orderStateId=' + s).join('&'));
       await page('orderStateId=' + STATE.VERSENDET + '&modifiedAtMin=' + encodeURIComponent(sinceIso));
       return out;
     },

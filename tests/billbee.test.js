@@ -91,6 +91,16 @@ test('Billbee-Client: Lieferschein, Label, verständliche Fehler', async () => {
   await assert.rejects(c.setState('5', 16), /Zugang abgelehnt/);
 });
 
+test('Billbee-Client: offene Bestellungen nur mit Status Bestätigt und Im Fulfillment, nicht Bezahlt', async () => {
+  const {createBillbeeClient} = await bb();
+  const f = fakeFetch([{status: 200, body: {Data: [ORDER], Paging: {TotalPages: 1}}}, {status: 200, body: {Data: [], Paging: {TotalPages: 1}}}]);
+  const c = createBillbeeClient({apiKey: 'K', user: 'u', password: 'p', fetch: f.fn, sleep: async () => {}});
+  await c.openOrders('2026-12-18T00:00:00.000Z');
+  const states = u => [...new URL(u).searchParams.getAll('orderStateId')];
+  assert.deepEqual(states(f.calls[0].url), ['2', '16']);
+  assert.deepEqual(states(f.calls[1].url), ['4']);
+});
+
 // ---------- Bestellquelle der App ----------
 function fakeClient(handler) {
   const calls = [];
@@ -118,9 +128,10 @@ test('Bestellquelle Billbee: Aufrufe der Edge Function und Fehlertexte', async (
   await assert.rejects(q.createLabel({...o, shipping: {}}, {weightKg: 1}), /Versanddienst fehlt/);
 });
 
-test('Scan-Platz: fehlender Versanddienst und nicht freigegebener Status → rot', async () => {
+test('Scan-Platz: fehlender Versanddienst und nicht freigegebener Status (auch „Bezahlt“) → rot', async () => {
   const {mapOrder} = await bb();
-  const orders = [mapOrder({...ORDER, ShippingProviderId: null}, 'seses'), mapOrder({...ORDER, BillBeeOrderId: 5, State: 1}, 'seses')];
+  const orders = [mapOrder({...ORDER, State: 2, ShippingProviderId: null}, 'seses'), mapOrder({...ORDER, BillBeeOrderId: 5, State: 1}, 'seses'),
+    mapOrder({...ORDER, BillBeeOrderId: 6}, 'seses')];
   const ds = {findOrdersByCode: async c => orders.filter(o => o.id === c), addLog: async () => {}};
   const st = scan.createScanStation({ds, onChange: () => {}, printLabels: () => {}, customerOf: () => L.withDefaults({name: 'SESES'})});
   // Tag „Palette“ entfernen, damit der Paketweg geprüft wird
@@ -128,6 +139,8 @@ test('Scan-Platz: fehlender Versanddienst und nicht freigegebener Status → rot
   await st.simulate('98765432101');
   assert.equal(st.state.panel.t, 'Versanddienst fehlt');
   await st.simulate('5');
+  assert.equal(st.state.panel.t, 'Nicht freigegeben');
+  await st.simulate('6');   // Status 3 = Bezahlt wird seit 18.12.2026 ignoriert
   assert.equal(st.state.panel.t, 'Nicht freigegeben');
 });
 

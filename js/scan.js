@@ -91,7 +91,7 @@
 
       if (!L.scannable(o)) {
         state.armed = null;
-        panel('red', 'Nicht freigegeben', `${tag} hat in Billbee den Status „${esc(o.billbeeState || o.status)}“`, 'Nur Bestätigt, Bezahlt, Im Fulfillment oder Versendet. Büro informieren.', 'err');
+        panel('red', 'Nicht freigegeben', `${tag} hat in Billbee den Status „${esc(o.billbeeState || o.status)}“`, 'Nur Bestätigt, Im Fulfillment oder Versendet. Büro informieren.', 'err');
         return recent(o.no, 'red', 'Status nicht freigegeben');
       }
 

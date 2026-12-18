@@ -43,15 +43,15 @@
   function demoOrders() {
     const now = Date.now(), y = dayStart(now) - 864e5, c = 'seses';
     const o = [
-      makeOrder(c, 10451, y + 9*36e5,  'DHL', 'bezahlt',    [['SES-K6',2]], '', [], 0),
+      makeOrder(c, 10451, y + 9*36e5,  'DHL', 'bestaetigt', [['SES-K6',2]], '', [], 0),
       makeOrder(c, 10452, y + 11*36e5, 'UPS', 'bestaetigt', [['SES-K12',1],['SES-BIB5',1]], '', [], 1),
-      makeOrder(c, 10453, y + 14*36e5, 'DHL', 'bezahlt',    [['SES-K6',4]], '', [], 2),
-      makeOrder(c, 10454, now - 5*36e5, 'UPS', 'bezahlt',   [['SES-K6',5],['SES-K12',2]], '', [], 3),
-      makeOrder(c, 10455, now - 4*36e5, 'DHL', 'bezahlt',   [['SES-PROBE',3]], 'Bitte Grußkarte beilegen (liegt im Fach am Packtisch).', [], 4),
-      makeOrder(c, 10456, now - 4*36e5, 'DHL', 'bezahlt',   [['SES-K6',10]], '#PALETTE – Anlieferung an Rampe, 30 Min. vorher anrufen.', [], 5),
-      makeOrder(c, 10457, now - 3*36e5, 'UPS', 'bezahlt',   [['SES-K12',8]], '', ['Palette'], 6),
-      makeOrder(c, 10458, now - 3*36e5, 'DHL', 'bezahlt',   [['SES-K6',3]], 'Kunde fragt, ob evtl. auf Palette möglich.', [], 7),
-      makeOrder(c, 10459, now - 2*36e5, 'DHL', 'bezahlt',   [['SES-SET',2]], '', [], 0),
+      makeOrder(c, 10453, y + 14*36e5, 'DHL', 'bestaetigt', [['SES-K6',4]], '', [], 2),
+      makeOrder(c, 10454, now - 5*36e5, 'UPS', 'bestaetigt', [['SES-K6',5],['SES-K12',2]], '', [], 3),
+      makeOrder(c, 10455, now - 4*36e5, 'DHL', 'bestaetigt', [['SES-PROBE',3]], 'Bitte Grußkarte beilegen (liegt im Fach am Packtisch).', [], 4),
+      makeOrder(c, 10456, now - 4*36e5, 'DHL', 'bestaetigt', [['SES-K6',10]], '#PALETTE – Anlieferung an Rampe, 30 Min. vorher anrufen.', [], 5),
+      makeOrder(c, 10457, now - 3*36e5, 'UPS', 'bestaetigt', [['SES-K12',8]], '', ['Palette'], 6),
+      makeOrder(c, 10458, now - 3*36e5, 'DHL', 'bestaetigt', [['SES-K6',3]], 'Kunde fragt, ob evtl. auf Palette möglich.', [], 7),
+      makeOrder(c, 10459, now - 2*36e5, 'DHL', 'bestaetigt', [['SES-SET',2]], '', [], 0),
       makeOrder(c, 10460, now - 2*36e5, 'UPS', 'bestaetigt',[['SES-BIB5',2],['SES-PROBE',1]], '', [], 1),
       makeOrder(c, 10461, now - 1*36e5, 'DHL', 'storniert', [['SES-K6',1]], '', [], 2)
     ];
@@ -93,7 +93,7 @@
   function randomOrder(no) {
     const skus = ['SES-K6', 'SES-K12', 'SES-BIB5', 'SES-PROBE'];
     const items = [[skus[Math.floor(Math.random() * 4)], 1 + Math.floor(Math.random() * 4)]];
-    return makeOrder('seses', no, Date.now(), Math.random() < .5 ? 'DHL' : 'UPS', 'bezahlt', items, '', [], Math.floor(Math.random() * 8));
+    return makeOrder('seses', no, Date.now(), Math.random() < .5 ? 'DHL' : 'UPS', 'bestaetigt', items, '', [], Math.floor(Math.random() * 8));
   }
   const tracking = c => c === 'UPS' ? '1Z' + rnd(6, 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789') + rnd(10) : '0034' + rnd(16);
 

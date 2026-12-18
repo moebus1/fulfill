@@ -71,7 +71,7 @@
      Heute: js/data/billbee-demo.js (erfundene Bestellungen). Später: Aufruf der Edge Function „billbee“.
      Bestellungen kommen ohne App-Daten (printedAt, shipments …) – die liegen in Supabase. */
   const QUELLE_METHODS = {
-    listOrders:       'Bestellungen mit Status Bestätigt, Bezahlt, Im Fulfillment sowie heute versendete → Order[]',
+    listOrders:       'Bestellungen mit Status Bestätigt, Im Fulfillment sowie heute versendete → Order[]',
     findOrdersByCode: 'Bestellung(en) per Billbee-ID, frisch aus Billbee → Order[]',
     getDeliveryNote:  'Original-Lieferschein (order) → Document',
     setStatus:        'Billbee-Status setzen (order, „fulfillment“ | „versendet“) → void',

@@ -18,7 +18,8 @@
   };
   const withDefaults = c => Object.assign({}, CUSTOMER_DEFAULTS, c || {});
 
-  const isNew = o => o.status === 'bestaetigt' || o.status === 'bezahlt';
+  // Nur „Bestätigt“ gilt als neu (Entscheidung 18.12.2026: „Bezahlt“ wird ignoriert)
+  const isNew = o => o.status === 'bestaetigt';
   const qtySum = o => o.items.reduce((a, i) => a + i.qty, 0);
   const activeShip = o => (o.shipments || []).filter(s => s.active);
 
