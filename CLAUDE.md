@@ -120,13 +120,22 @@ Angaben von SESES, nicht von Billbee bestätigt – Endpunkte vor der Umsetzung 
 
 Billbee-API allgemein: Basis-URL `https://app.billbee.io/api/v1`, Header `X-Billbee-Api-Key` (Entwickler-Schlüssel der Anwendung) plus Basic Auth (Billbee-Benutzer + API-Passwort).
 
+## Geklärt mit SESES (Stand 11.12.2026, Antworten von Gabriel)
+
+- Versanddienst und -produkt legen Billbee-Regeln fest. Laut Billbee-API (Swagger) enthält die Bestellung `ShippingProviderId`, `ShippingProviderProductId` und `ShippingProfileId`; `shipwithlabel` nimmt `ProviderId` und `ProductId`. **An einer echten SESES-Bestellung prüfen**, ob die Regeln diese Felder schon beim Import setzen – dann übernimmt die App sie einfach.
+- Artikelgewichte sind gepflegt bzw. werden noch gepflegt.
+- Labels laufen über das Versandkonto des Kunden.
+- Palettenkennzeichen „#PALETTE“ / Tag „Palette“ ist ok. Alternative am Packtisch: Lieferschein nicht scannen, Bestellung später im Büro manuell auf „Versendet“.
+- Label-Kosten entstehen erst, wenn der Versanddienst das Paket scannt. Test mit echten Labels ist also unkritisch (trotzdem gemeinsam mit Robin, Storno danach).
+- AVV wird aufgesetzt; betrifft nicht die Funktion der App.
+
 ## Noch offen
 
-- **Versandanbieter/-produkt je Bestellung:** Woher liest die App DHL/UPS und das Versandprodukt, wenn die Billbee-Regeln per API nicht greifen? (Feld in der Bestellung, z. B. Versandprofil, oder Regel in der App nachbauen.) Mit SESES klären.
-- **Entwickler-API-Schlüssel** (`X-Billbee-Api-Key`): bei Billbee beantragen bzw. klären, ob SESES einen hat; Kosten?
-- **Testmöglichkeit** ohne echte, kostenpflichtige Labels; sonst Test mit echter Bestellung + Storno, gemeinsam mit SESES.
-- ZPL statt PDF möglich? Genaue API-Limits? Billbee-ID accountübergreifend eindeutig? (klärt SESES mit Billbee)
-- Von SESES noch nicht beantwortet: Artikelgewichte vollständig gepflegt? Über wessen Versandkonto laufen die Labels? Palettenkennzeichen „#PALETTE“/Tag „Palette“ einverstanden? Nur eine Versandmail bei mehreren Sendungsnummern? AVV?
+- **Entwickler-API-Schlüssel** (`X-Billbee-Api-Key`): Benutzer und API-Passwort reichen nicht, jede Anfrage braucht zusätzlich diesen Schlüssel der Anwendung. Beantragen per E-Mail an Billbee-Support mit kurzer Beschreibung der App; API-Modul im Billbee-Account muss aktiv sein. Kosten klären.
+- **Label-Storno per API:** In der Billbee-API-Doku gibt es keinen Endpunkt zum Stornieren/Löschen eines Labels. Mit Billbee bestätigen; sonst Storno in der App protokollieren und das Label beim Versanddienst bzw. in Billbee von Hand stornieren.
+- **ZPL statt PDF:** `shipwithlabel` liefert laut Doku nur PDF (`LabelDataPdf`). Mit Billbee klären, sonst PDF über Zebra Browser Print drucken.
+- Genaue API-Limits? Billbee-ID accountübergreifend eindeutig? (klärt SESES mit Billbee)
+- Welche E-Mails hängen an „Im Fulfillment“ und „Versendet“, nur eine Versandmail bei mehreren Sendungsnummern? (klärt SESES)
 
 ## Vorgehen
 
