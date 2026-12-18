@@ -32,7 +32,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 | `js/views.js`, `js/app.js` | Ansichten; Start, Ereignisse, Wahl des Datenzugriffs |
 | `tests/` | `npm test` (Node, ohne Abhängigkeiten) |
 
-- Mit ausgefüllter `js/config.js` nutzt die App Supabase (Anmeldung per E-Mail/Passwort, Benutzer legt nur der Admin an). Bestelldaten kommen dann aus der Bestellquelle (`bestellquelle: 'demo'`, später `'billbee'`); in Supabase liegen nur App-Daten ohne Endkundenadressen. Einstellungen je Kunde liegen in der Tabelle `kunden`, Druckmodus und gewählter Kunde je Gerät bleiben im Browser.
+- Mit ausgefüllter `js/config.js` nutzt die App Supabase (Anmeldung per E-Mail/Passwort, Benutzer legt nur der Admin an). Bestelldaten kommen dann aus der Bestellquelle (`bestellquelle: 'billbee'` seit 18.12.2026, `'demo'` für erfundene Bestellungen); in Supabase liegen nur App-Daten ohne Endkundenadressen. Einstellungen je Kunde liegen in der Tabelle `kunden`, Druckmodus und gewählter Kunde je Gerät bleiben im Browser.
 - Start mit **einem Kunden: SESES**. Weitere Kunden kommen später, die Architektur muss das von Anfang an erlauben.
 
 ## Zielarchitektur (wie die Zeiterfassung „rofruzeit“)
