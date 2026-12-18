@@ -9,6 +9,6 @@
   RS.config = {
     supabaseUrl: 'https://hlhoybmqixhokxphpujs.supabase.co',
     supabaseKey: 'sb_publishable_o7HfkJBd5P11nQy_5gny6Q_5JTUZFLK',  // Publishable Key (öffentlich)
-    bestellquelle: 'demo'   // 'demo' = erfundene Bestellungen; später 'billbee' (Edge Function)
+    bestellquelle: 'billbee'   // 'billbee' = echte Bestellungen über die Edge Function; 'demo' = erfundene Bestellungen
   };
 })(globalThis.RS = globalThis.RS || {});
