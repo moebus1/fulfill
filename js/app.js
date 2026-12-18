@@ -40,13 +40,19 @@
 
   async function refresh() {
     if (!ds) return;
-    const [customers, orders, log] = await Promise.all([ds.getCustomers(), ds.listOrders(), ds.listLog(ctx.range.from, ctx.range.to + 864e5)]);
-    ctx.customers = customers; ctx.orders = orders; ctx.log = log;
+    // Einzeln laden: schlägt z. B. die Bestellliste fehl, bleiben Einstellungen und Protokoll erreichbar
+    const [cu, or, lg] = await Promise.allSettled([ds.getCustomers(), ds.listOrders(), ds.listLog(ctx.range.from, ctx.range.to + 864e5)]);
+    const errs = [[cu, 'Kunden'], [or, 'Bestellungen'], [lg, 'Protokoll']].filter(([r]) => r.status === 'rejected')
+      .map(([r, what]) => what + ': ' + ((r.reason && r.reason.message) || r.reason));
+    ctx.loadError = errs.length ? errs.join(' · ') : '';
+    if (cu.status === 'rejected') throw cu.reason;
+    const customers = cu.value;
+    ctx.customers = customers; ctx.orders = or.status === 'fulfilled' ? or.value : []; ctx.log = lg.status === 'fulfilled' ? lg.value : [];
     if (!customers.some(c => c.id === device.customerId)) { device.customerId = customers.length ? customers[0].id : null; saveDevice(); }
     ctx.cust = customerOf(device.customerId);
   }
   async function refreshAndRender() {
-    try { await refresh(); } catch (e) { showError(e); }
+    try { await refresh(); } catch (e) { console.error(e); ctx.loadError = (e && e.message) || String(e); }
     render();
   }
   function showError(e) { console.error(e); alert('Fehler: ' + (e && e.message || e)); }
@@ -117,13 +123,15 @@
     $('#cust').innerHTML = c ? (ctx.customers.length > 1
       ? `Kunde: <select id="cust-sel">${ctx.customers.map(x => `<option value="${RS.util.esc(x.id)}" ${x.id === c.id ? 'selected' : ''}>${RS.util.esc(x.name)}</option>`).join('')}</select>`
       : 'Kunde: ' + RS.util.esc(c.name)) + ' · Grenze ' + String(c.limitKg).replace('.', ',') + ' kg' : '';
-    if (!c) { $('#app').innerHTML = '<div class="empty">Kein Kunde angelegt.</div>'; return; }
+    if (!c) { $('#app').innerHTML = ctx.loadError ? `<div class="loaderr">Fehler beim Laden – ${RS.util.esc(ctx.loadError)}</div>` : '<div class="empty">Kein Kunde angelegt.</div>'; return; }
     const app = $('#app');
     const keepFocus = v === 'scan';
     // Was der Scanner gerade tippt, darf beim Neuzeichnen nicht verloren gehen
     const typed = keepFocus && $('#scanin') ? $('#scanin').value : '';
-    app.innerHTML = v === 'scan' ? RS.views.scan(ctx) : v === 'protokoll' ? RS.views.protokoll(ctx)
-                  : v === 'einstellungen' ? RS.views.einstellungen(ctx) : RS.views.buero(ctx);
+    // Ladefehler als roter Hinweis statt Meldungsfenster (das der Browser unterdrücken kann)
+    app.innerHTML = (ctx.loadError ? `<div class="loaderr">Fehler beim Laden – ${RS.util.esc(ctx.loadError)}</div>` : '')
+                  + (v === 'scan' ? RS.views.scan(ctx) : v === 'protokoll' ? RS.views.protokoll(ctx)
+                  : v === 'einstellungen' ? RS.views.einstellungen(ctx) : RS.views.buero(ctx));
     if (keepFocus) { const i = $('#scanin'); if (i) { i.value = typed; i.focus(); } }
   }
 
