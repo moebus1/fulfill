@@ -68,6 +68,7 @@
     const armed = st.armed ? `<div class="chip ${st.armed === 'PALETTE' ? 'blue' : 'orange'}" style="font-size:14px;margin-top:8px">Modus aktiv: ${st.armed}</div>` : '';
     const preview = ctx.device.printMode === 'preview';
     const labels = st.labels.filter(l => l.doc.kind === 'html');
+    const pdfLabels = st.labels.filter(l => l.doc.kind === 'pdf');
     return `
     <div class="panel s-${p.cls}"><div class="t">${p.t}</div><div class="s">${p.s}</div>${p.d ? `<div class="d">${p.d}</div>` : ''}</div>
     ${armed}
@@ -75,8 +76,9 @@
     <div class="cols">
       <div><h2>Letzte Scans</h2>${st.recent.length ? `<ul class="recent">${st.recent.map(r => `<li class="${r.cls}"><b>${esc(r.code)}</b> · ${esc(r.text)} <span class="muted">${new Date(r.at).toLocaleTimeString('de-DE')}</span></li>`).join('')}</ul>` : '<div class="empty">Noch nichts gescannt.</div>'}</div>
       <div><h2>Labels ${preview ? '(Vorschau)' : ''}</h2>
-        ${labels.length ? `<div class="labels">${labels.map(l => `<div class="lwrap">${l.doc.html}</div>`).join('')}</div>
-        <div class="bar"><button data-act="print-labels">Labels drucken</button></div>` : '<div class="empty">Nach dem Scan erscheinen hier die Labels.</div>'}
+        ${labels.length ? `<div class="labels">${labels.map(l => `<div class="lwrap">${l.doc.html}</div>`).join('')}</div>` : ''}
+        ${pdfLabels.length ? `<ul class="recent">${pdfLabels.map((l, i) => `<li class="green"><b>Label ${i + 1}</b> · ${esc(l.tracking)}</li>`).join('')}</ul>` : ''}
+        ${st.labels.length ? '<div class="bar"><button data-act="print-labels">Labels drucken</button></div>' : '<div class="empty">Nach dem Scan erscheinen hier die Labels.</div>'}
       </div>
     </div>
     ${ctx.demo ? demoTools(ctx) : ''}`;
@@ -146,6 +148,10 @@
       <h2>Verbindung</h2>
       <div>Datenquelle: <b>${esc(ctx.source)}</b></div>
       ${ctx.user ? `<div style="margin-top:6px">Angemeldet als <b>${esc(ctx.user)}</b></div><div class="bar"><button data-act="logout">Abmelden</button></div>` : ''}
+      ${ctx.canDiagnose ? `<h2>Billbee prüfen</h2>
+      <div class="hint">Zeigt Status-IDs und Versanddienste des Billbee-Accounts und – mit Billbee-ID – Versanddienst, Produkt und Gewicht einer Bestellung. Ändert nichts.</div>
+      <div class="row"><input type="text" id="diag-id" placeholder="Billbee-ID (optional)" size="18"> <button data-act="diagnose">Prüfen</button></div>
+      <pre id="diag-out" style="white-space:pre-wrap;font-size:12px;max-height:360px;overflow:auto;background:#f6f7f5;padding:8px;border-radius:6px;display:none"></pre>` : ''}
       ${ctx.canReset ? `<div class="bar" style="margin-top:18px"><button data-act="reset">Demo zurücksetzen</button></div>
       <div class="hint">Demo-Version: Alle Daten sind erfunden und liegen nur in diesem Browser. Es besteht keine Verbindung zu Billbee, Labels sind ungültige Muster.</div>` : ''}
       ${ctx.demo && !ctx.canReset ? '<div class="hint">Bestellungen sind noch erfunden (Demo), bis Billbee angebunden ist. Labels sind ungültige Muster.</div>' : ''}

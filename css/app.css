@@ -58,6 +58,7 @@ details.demo-tools summary{font-weight:700;cursor:pointer}
 .form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;max-width:640px}
 .form label{display:block;margin:10px 0 4px;font-weight:600}
 .hint{font-size:13px;color:var(--muted);margin-top:4px}
+.busy{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;font-weight:600;z-index:10}
 /* Druckvorlagen (auch in der Vorschau benutzt) */
 .label{width:100mm;height:150mm;padding:4mm;font-family:Arial,sans-serif;color:#000;background:#fff;display:flex;flex-direction:column;gap:2.5mm;border:0}
 .lb-top{display:flex;justify-content:space-between;align-items:center;border-bottom:.6mm solid #000;padding-bottom:2mm}

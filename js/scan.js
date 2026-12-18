@@ -89,6 +89,12 @@
         return recent(o.no, 'red', 'storniert');
       }
 
+      if (!L.scannable(o)) {
+        state.armed = null;
+        panel('red', 'Nicht freigegeben', `${tag} hat in Billbee den Status „${esc(o.billbeeState || o.status)}“`, 'Nur Bestätigt, Bezahlt, Im Fulfillment oder Versendet. Büro informieren.', 'err');
+        return recent(o.no, 'red', 'Status nicht freigegeben');
+      }
+
       const armed = state.armed; state.armed = null;
 
       // Storno: letztes aktives Label
@@ -100,7 +106,7 @@
         await log('storno', o, cust, s);
         const left = L.activeShip(o).length;
         state.labels = state.labels.filter(l => l.tracking !== s.tracking);
-        panel('orange', 'Label storniert', `${tag}, Paket ${s.pkg} · ${esc(s.tracking)}`, left ? `${left} Label(s) bleiben aktiv.` : 'Bestellung steht wieder auf „Im Fulfillment“.', 'warn');
+        panel('orange', 'Label storniert', `${tag}, Paket ${s.pkg} · ${esc(s.tracking)}`, (left ? `${left} Label(s) bleiben aktiv.` : 'Bestellung steht wieder auf „Im Fulfillment“.') + ' Label wegwerfen.', 'warn');
         return recent(o.no, 'orange', `Storno Paket ${s.pkg}`);
       }
 
@@ -113,6 +119,11 @@
         panel('blue', 'Palette – kein Label', `${tag} steht im Büro unter „Spedition offen“`,
           (armed === 'PALETTE' ? 'Am Packplatz auf Palette umgestellt.' : (first ? 'Vom Kunden als Palette gekennzeichnet.' : 'War schon erfasst.')) + (o.note ? '<br>Hinweis: ' + esc(o.note) : ''), 'info');
         return recent(o.no, 'blue', 'Palette');
+      }
+
+      if (L.shippingMissing(o)) {
+        panel('red', 'Versanddienst fehlt', `${tag} hat in Billbee keinen Versanddienst`, 'Büro informieren – Versandregel in Billbee prüfen.', 'err');
+        return recent(o.no, 'red', 'Versand fehlt');
       }
 
       if (o.weightKg == null) {

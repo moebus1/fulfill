@@ -16,6 +16,7 @@
 
   function createQuelle() {
     if (cfg.bestellquelle === 'demo' || !cfg.bestellquelle) return RS.data.createDemoQuelle(window.localStorage);
+    if (cfg.bestellquelle === 'billbee') return RS.data.createBillbeeQuelle({client});
     throw new Error('Bestellquelle „' + cfg.bestellquelle + '“ ist noch nicht eingebaut.');
   }
   function createDataSource() {
@@ -69,12 +70,13 @@
   function startWith(dataSource) {
     ds = dataSource;
     Object.assign(ctx, {demo: !!ds.demo, canAddDemo: typeof ds.addDemoOrders === 'function',
-                        canReset: typeof ds.reset === 'function', source: ds.label || ''});
+                        canReset: typeof ds.reset === 'function', canDiagnose: typeof ds.diagnose === 'function',
+                        source: ds.label || ''});
     station = RS.scan.createScanStation({
       ds, beep,
       customerOf,
       onChange: () => { refreshAndRender(); },
-      printLabels: docs => { if (device.printMode === 'dialog' && docs.length) RS.print.printDocs(docs, 'label'); }
+      printLabels: docs => { if (device.printMode === 'dialog' && docs.length) RS.print.printDocs(docs, 'label').catch(showError); }
     });
     ctx.scan = station.state;
   }
@@ -126,19 +128,35 @@
   }
 
   // ---------- Aktionen im Büro ----------
+  // Lieferscheine in Stapeln mit internem Trennblatt; Demo als HTML-Muster, Billbee als Original-PDF
   async function printDeliveryNotes(list, withStacks) {
     if (!list.length) return;
-    let html = '';
-    if (withStacks) {
-      for (const g of L.groupStacks(list, ctx.custOf)) {
-        html += RS.print.separatorHTML(g.stack, g.orders, ctx.custOf);
-        for (const o of g.orders) html += RS.print.docHTML(await ds.getDeliveryNote(o));
+    const groups = withStacks ? L.groupStacks(list, ctx.custOf) : [{stack: null, orders: L.sortForPrint(list)}];
+    busy(`Lieferscheine werden geholt … (0 von ${list.length})`);
+    const parts = [];
+    let done = 0;
+    try {
+      for (const g of groups) {
+        if (g.stack) parts.push({sep: {stack: g.stack, orders: g.orders, custOf: ctx.custOf}});
+        for (const o of g.orders) {
+          parts.push(await ds.getDeliveryNote(o));
+          busy(`Lieferscheine werden geholt … (${++done} von ${list.length})`);
+        }
       }
-    } else {
-      for (const o of L.sortForPrint(list)) html += RS.print.docHTML(await ds.getDeliveryNote(o));
-    }
-    RS.print.printHTML(html, 'a4');
+      if (parts.every(p => p.sep || p.kind === 'html')) {
+        RS.print.printHTML(parts.map(p => p.sep ? RS.print.separatorHTML(p.sep.stack, p.sep.orders, p.sep.custOf) : p.html).join(''), 'a4');
+      } else {
+        RS.print.printPdf(await RS.pdf.build(parts));
+      }
+    } finally { busy(''); }
     await ds.markPrinted(list);
+  }
+  // Hinweis „bitte warten“ während langsamer Billbee-Abrufe
+  function busy(text) {
+    let el = document.getElementById('busy');
+    if (!text) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'busy'; el.className = 'busy'; document.body.appendChild(el); }
+    el.textContent = text;
   }
   function printHandover() {
     const ships = [];
@@ -175,7 +193,7 @@
       case 'dsv-done': await setDsv(id); break;
       case 'scan-demo': return station.simulate($('#demo-sel').value);
       case 'cmd': return station.simulate(id);
-      case 'print-labels': if (station.state.labels.length) RS.print.printDocs(station.state.labels.map(l => l.doc), 'label'); return;
+      case 'print-labels': if (station.state.labels.length) await RS.print.printDocs(station.state.labels.map(l => l.doc), 'label'); return;
       case 'print-cmds': RS.print.printHTML(RS.print.commandsHTML(), 'a4'); return;
       case 'range': {
         const f = $('#r-from').value, t = $('#r-to').value;
@@ -187,6 +205,13 @@
         if (!ds.reset || !confirm('Alle Demo-Daten und das Protokoll zurücksetzen?')) return;
         await ds.reset(); station.reset(); break;
       case 'logout': await client.auth.signOut(); return;
+      case 'diagnose': {
+        const out = $('#diag-out');
+        out.style.display = ''; out.textContent = 'Bitte warten …';
+        try { out.textContent = JSON.stringify(await ds.diagnose(ctx.cust.id, $('#diag-id').value.trim() || null), null, 2); }
+        catch (e) { out.textContent = 'Fehler: ' + (e && e.message || e); }
+        return;
+      }
       default: return;
     }
     await refreshAndRender();

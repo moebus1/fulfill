@@ -19,9 +19,13 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 | `js/data/schnittstelle.js` | **Datenschnittstelle** und Datenmodell – einzige Verbindung der Oberfläche zu Daten |
 | `js/data/demo.js` | Demo-Umsetzung der Schnittstelle (localStorage, Muster-Lieferschein/-Label) |
 | `js/data/supabase.js` | Supabase-Umsetzung der Schnittstelle; Bestelldaten aus einer Bestellquelle |
-| `js/data/billbee-demo.js` | Demo-Bestellquelle (erfundene Bestellungen), bis die Edge Function `billbee` steht |
+| `js/data/billbee-demo.js` | Demo-Bestellquelle (erfundene Bestellungen) |
+| `js/data/billbee-quelle.js` | Bestellquelle Billbee: ruft die Edge Function `billbee` auf (`bestellquelle: 'billbee'` in `js/config.js`) |
+| `js/pdf.js` | Original-PDFs aus Billbee mit internen Trennblättern zu einem Druckauftrag zusammenfügen (pdf-lib) |
+| `supabase/functions/billbee/` | Edge Function: `index.ts` (Aktionen liste, scan, lieferschein, status, label, diagnose), `billbee.js` (Billbee-API, Umrechnung, Bremse/429) |
+| `.github/workflows/` | Tests bei jedem PR; Edge Function automatisch bereitstellen bei Änderung auf `main` |
 | `js/config.js` | Supabase-URL und Publishable Key (öffentlich); leer = reine Demo |
-| `js/vendor/` | supabase-js 2.120.0 (fest eingebunden, MIT-Lizenz) |
+| `js/vendor/` | supabase-js 2.120.0, pdf-lib 1.17.1 (fest eingebunden, MIT-Lizenz) |
 | `supabase/migrations/` | Tabellen, Rechte (RLS), erster Kunde – im SQL Editor ausführen |
 | `js/print.js` | Trennblatt, Übergabeliste, Steuer-Barcodes, Druckausgabe |
 | `js/scan.js` | Scan-Platz-Ablauf (Farben, Bestätigungen, Steuer-Barcodes) |
@@ -58,7 +62,6 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 **Status in Billbee**
 - Lieferschein gedruckt → Status **„Im Fulfillment“** (App speichert zusätzlich das Druckdatum).
 - Label erzeugt bzw. DSV-Sendungsnummer eingetragen → **„Versendet“**.
-- Ersatz, falls der Kunde keinen Statuswechsel will: Tag „LS gedruckt“ (noch offen).
 
 **Lieferschein**
 - Es wird der **Original-Lieferschein aus Billbee** (PDF im Layout des Kunden) unverändert gedruckt. Die App druckt **nichts** darauf – keine Hinweise, keine Vermerke (Notizen enthalten teils interne Anmerkungen).
@@ -129,13 +132,21 @@ Billbee-API allgemein: Basis-URL `https://app.billbee.io/api/v1`, Header `X-Bill
 - Label-Kosten entstehen erst, wenn der Versanddienst das Paket scannt. Test mit echten Labels ist also unkritisch (trotzdem gemeinsam mit Robin, Storno danach).
 - AVV wird aufgesetzt; betrifft nicht die Funktion der App.
 
+## Geklärt mit SESES/Billbee (Stand 18.12.2026)
+
+- **Entwickler-API-Schlüssel liegt vor.** Secrets der Edge Function: `BILLBEE_API_KEY`, `BILLBEE_USER`, `BILLBEE_API_PASSWORD` (für weitere Kunden später zusätzlich `BILLBEE_<KUNDE>_USER` / `BILLBEE_<KUNDE>_API_PASSWORD`, `<KUNDE>` = `kunden.billbee_secret`).
+- **Kein Label-Storno nötig:** Nur was DHL/UPS tatsächlich scannen, wird berechnet; ungenutzte Labels landen im Müll. `CMD-STORNO` storniert nur in der App (Protokoll, Abrechnung), nicht in Billbee.
+- **Keine Test-Labels nötig:** Echte Labels für Tests sind kostenlos, solange sie nicht gescannt werden.
+- **Statuswechsel passt** („Im Fulfillment“, „Versendet“); die dabei ausgelösten Kunden-Mails sind gewollt. Tag „LS gedruckt“ wird nicht gebraucht.
+- **Labelformat PDF.** Druck über den Druckertreiber auf dem Zebra. Ob ZPL geht, fragt SESES noch bei Billbee an.
+- **API-Limits:** max. 2 Aufrufe/Sekunde je Endpunkt und Kombination API-Schlüssel + Benutzer; darüber Fehler 429 → kurz warten, wiederholen. Lieferschein: 1 Abruf je 5 Minuten und Bestellung. Einzelne Bestellung abrufen: 6 je Minute und Bestellung. Kein Tageslimit bekannt.
+- **Bestell-ID:** Immer Kunde (Account) + Billbee-ID zusammen speichern (so umgesetzt). Ob die ID accountübergreifend eindeutig ist, fragt SESES noch an.
+
 ## Noch offen
 
-- **Entwickler-API-Schlüssel** (`X-Billbee-Api-Key`): Benutzer und API-Passwort reichen nicht, jede Anfrage braucht zusätzlich diesen Schlüssel der Anwendung. Beantragen per E-Mail an Billbee-Support mit kurzer Beschreibung der App; API-Modul im Billbee-Account muss aktiv sein. Kosten klären.
-- **Label-Storno per API:** In der Billbee-API-Doku gibt es keinen Endpunkt zum Stornieren/Löschen eines Labels. Mit Billbee bestätigen; sonst Storno in der App protokollieren und das Label beim Versanddienst bzw. in Billbee von Hand stornieren.
-- **ZPL statt PDF:** `shipwithlabel` liefert laut Doku nur PDF (`LabelDataPdf`). Mit Billbee klären, sonst PDF über Zebra Browser Print drucken.
-- Genaue API-Limits? Billbee-ID accountübergreifend eindeutig? (klärt SESES mit Billbee)
-- Welche E-Mails hängen an „Im Fulfillment“ und „Versendet“, nur eine Versandmail bei mehreren Sendungsnummern? (klärt SESES)
+- **Mehrpaket-Labels:** SESES erzeugt bei schweren Bestellungen heute schon automatisch Mehrpaket-Labels (Billbee/Versanddienst). Die App teilt selbst nach Gewichtsgrenze auf. **Vor dem ersten Label-Test abstimmen**, damit keine Labels doppelt entstehen.
+- Versanddienst/-produkt: an einer echten SESES-Bestellung prüfen, ob `ShippingProviderId` / `ShippingProviderProductId` gesetzt sind (Aktion `diagnose` der Edge Function).
+- ZPL statt PDF? Billbee-ID accountübergreifend eindeutig? (fragt SESES bei Billbee an)
 
 ## Vorgehen
 

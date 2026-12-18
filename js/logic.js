@@ -54,9 +54,15 @@
   // Zusatzpaket nach „bereits versendet“: Anteil, höchstens die Grenze
   const extraWeight = (weightKg, activeCount, limitKg) => round1(Math.min(limitKg, weightKg / (activeCount + 1)));
 
+  // Versanddienst aus Billbee vorhanden? (Demo-Bestellungen haben kein „shipping“ und gelten als vollständig)
+  const shippingMissing = o => !!o.shipping && !(o.shipping.providerId && o.shipping.productId);
+  // Nur diese Billbee-Status dürfen am Scan-Platz bearbeitet werden
+  const scannable = o => isNew(o) || o.status === 'fulfillment' || o.status === 'versendet';
+
   function flags(o, cust) {
     const c = withDefaults(cust), f = [];
     if (o.weightKg == null) f.push(['red', 'GEWICHT FEHLT']);
+    if (shippingMissing(o) && !goesOnPalette(o, c)) f.push(['red', 'VERSAND FEHLT']);
     if (goesOnPalette(o, c)) f.push(['blue', 'PALETTE']);
     else { const n = pkgCount(o.weightKg, c.limitKg); if (n > 1) f.push(['orange', n + ' PAKETE']); }
     if (o.note) f.push(['yellow', 'HINWEIS']);
@@ -115,7 +121,7 @@
     STATUS, CUSTOMER_DEFAULTS, withDefaults, STACKS,
     isNew, qtySum, activeShip, orderWeight, missingWeightItems,
     isPalette, paletteWarn, goesOnPalette, pkgCount, splitWeights, extraWeight,
-    flags, stackOf, mainSku, sortForPrint, groupStacks, stats, csv,
+    flags, shippingMissing, scannable, stackOf, mainSku, sortForPrint, groupStacks, stats, csv,
     DOUBLE_SCAN_MS, NOTE_CONFIRM_MS, EXTRA_CONFIRM_MS, isDoubleScan, dayStart
   };
 })(globalThis.RS = globalThis.RS || {});

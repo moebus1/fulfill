@@ -13,9 +13,29 @@
   }
   function docHTML(doc) {
     if (doc.kind === 'html') return doc.html;
-    throw new Error('PDF-Druck ist noch nicht eingebaut (kommt mit der Billbee-Anbindung).');
+    throw new Error('Dieses Dokument ist ein PDF und kann nicht als HTML gedruckt werden.');
   }
-  const printDocs = (docs, kind) => printHTML(docs.map(docHTML).join(''), kind);
+  // PDF (z. B. Original-Lieferscheine und Labels aus Billbee) über einen unsichtbaren Rahmen drucken
+  function printPdf(bytes) {
+    const url = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
+    const old = document.getElementById('pdf-frame');
+    if (old) old.remove();
+    const f = document.createElement('iframe');
+    f.id = 'pdf-frame';
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+    f.onload = () => setTimeout(() => {
+      try { f.contentWindow.focus(); f.contentWindow.print(); }
+      catch (e) { window.open(url, '_blank'); }   // Browser druckt PDFs im Rahmen nicht → neuer Tab
+    }, 300);
+    f.src = url;
+    document.body.appendChild(f);
+  }
+  // Dokumente drucken: HTML-Muster (Demo) oder PDFs (Billbee), nicht gemischt
+  async function printDocs(docs, kind) {
+    if (!docs.length) return;
+    if (docs.every(d => d.kind === 'html')) return printHTML(docs.map(docHTML).join(''), kind);
+    printPdf(await RS.pdf.build(docs));
+  }
 
   // Internes Trennblatt vor jedem Stapel – wird nicht beigelegt
   function separatorHTML(st, list, custOf) {
@@ -57,5 +77,5 @@
       `<div class="cmd"><b>${t}</b>${barcodeSVG(code, 60)}<div>${esc(code)}</div><div style="margin-top:2mm;font-size:10pt">${d}</div></div>`).join('')}</div>`;
   }
 
-  RS.print = {printHTML, printDocs, docHTML, separatorHTML, handoverHTML, commandsHTML};
+  RS.print = {printHTML, printPdf, printDocs, docHTML, separatorHTML, handoverHTML, commandsHTML};
 })(globalThis.RS = globalThis.RS || {});

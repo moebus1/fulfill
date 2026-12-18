@@ -33,6 +33,13 @@ Siehe Tabelle in `CLAUDE.md` („Stand“). Kurz: Oberfläche, Fachlogik und Dat
 3. **Settings → API Keys**: Projekt-URL und Publishable Key in `js/config.js` eintragen. Beide dürfen öffentlich sein; nie den Secret Key oder Passwörter eintragen.
 4. App öffnen und anmelden. Bestellungen sind bis zur Billbee-Anbindung weiter erfundene Demo-Bestellungen.
 
+## Billbee einrichten
+
+1. **Secrets** in Supabase (Edge Functions → Secrets): `BILLBEE_API_KEY`, `BILLBEE_USER`, `BILLBEE_API_PASSWORD`. Nie ins Repository oder in den Chat.
+2. **Edge Function bereitstellen**: einmalig im GitHub-Repository unter Settings → Secrets and variables → Actions `SUPABASE_ACCESS_TOKEN` (Supabase → Account → Access Tokens) und `SUPABASE_PROJECT_ID` eintragen. Danach stellt die Action „Edge Functions bereitstellen“ die Function bei jeder Änderung auf `main` bereit (oder unter Actions von Hand starten).
+3. **Prüfen**: In `js/config.js` `bestellquelle: 'billbee'` setzen, App öffnen, Einstellungen → „Billbee prüfen“ mit der Billbee-ID einer echten Bestellung. Dort müssen Versanddienst und Versandprodukt stehen.
+4. Achtung: Ab jetzt sind die Aktionen echt. Lieferscheine drucken setzt in Billbee „Im Fulfillment“, Labels setzen „Versendet“ (Kunden-Mails gehen raus).
+
 ## Nächste Schritte
 
 1. Demo am Büro-PC und am Scan-PC mit Scanner testen.
