@@ -8,7 +8,8 @@
   // Druck über den Browser-Dialog. Später: Labels über Zebra Browser Print ohne Dialog.
   function printHTML(html, kind) {
     document.getElementById('print-area').innerHTML = html;
-    document.getElementById('page-style').textContent = kind === 'label' ? '@page{size:100mm 150mm;margin:0}' : '@page{size:A4;margin:10mm}';
+    const et = String((RS.config && RS.config.etikettMm) || '103x199').toLowerCase().split('x').map(n => parseFloat(String(n).replace(',', '.')));
+    document.getElementById('page-style').textContent = kind === 'label' ? `@page{size:${et[0] || 103}mm ${et[1] || 199}mm;margin:0}` : '@page{size:A4;margin:10mm}';
     setTimeout(() => window.print(), 30);
   }
   function docHTML(doc) {
@@ -34,6 +35,11 @@
   async function printDocs(docs, kind) {
     if (!docs.length) return;
     if (docs.every(d => d.kind === 'html')) return printHTML(docs.map(docHTML).join(''), kind);
+    if (kind === 'label') {
+      const m = String((RS.config && RS.config.etikettMm) || '103x199').match(/^(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)$/i);
+      const size = m ? {wMm: parseFloat(m[1].replace(',', '.')), hMm: parseFloat(m[2].replace(',', '.'))} : {};
+      return printPdf(await RS.pdf.fitLabels(docs, size));
+    }
     printPdf(await RS.pdf.build(docs));
   }
 

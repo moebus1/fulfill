@@ -42,14 +42,14 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 | Oberfläche | HTML/JS auf GitHub Pages (Repository `fulfill`), im Browser am Büro-PC und am Scan-Laptop |
 | Datenbank | Supabase, eigenes Projekt, Region EU (Frankfurt) |
 | Server-Teil | Supabase Edge Functions: sprechen mit der Billbee-API, halten Zugangsdaten |
-| Labeldruck | Zebra Browser Print am Scan-Laptop (Druck ohne Dialog) |
+| Labeldruck | PDF über den Windows-Druckertreiber (ZDesigner) auf den Zebra; ohne Dialog per Browser-Verknüpfung mit `--kiosk-printing`, Zebra als Standarddrucker |
 
 **Sicherheit:** Billbee-Zugangsdaten (API-Key, API-Benutzer, API-Passwort) stehen nie im Frontend – GitHub Pages ist öffentlich. Nur in Supabase-Secrets/Edge Functions.
 **Datenschutz:** Endkundenadressen nur zum Label-Erzeugen verarbeiten, nicht dauerhaft speichern. Protokoll enthält Bestellnummer, Pakete, Gewichte, Sendungsnummern, Artikelmengen.
 
 ## Hardware
 
-- Scan-Platz: vorhandener Windows-Laptop, Zebra DS2208 Handscanner (USB, Tastatur-Emulation, sendet Enter nach Scan), Zebra ZD220d Etikettendrucker (USB, Thermodirekt, 104 mm, 203 dpi), Etiketten 100 × 150 mm.
+- Scan-Platz: vorhandener Windows-Laptop, Zebra DS2208 Handscanner (USB, Tastatur-Emulation, sendet Enter nach Scan), Zebra ZD220d Etikettendrucker (USB, Thermodirekt, 104 mm, 203 dpi), Etiketten **103 × 199 mm** (Stand 21.12.2026).
 - Büro: vorhandener PC mit A4-Drucker für Lieferscheine.
 - Es gibt **einen** Scan-Platz. Mehrere Mitarbeiter packen an ihren Tischen und holen sich dort ihr Label.
 
@@ -140,7 +140,8 @@ Billbee-API allgemein: Basis-URL `https://app.billbee.io/api/v1`, Header `X-Bill
 - **Kein Label-Storno nötig:** Nur was DHL/UPS tatsächlich scannen, wird berechnet; ungenutzte Labels landen im Müll. `CMD-STORNO` storniert nur in der App (Protokoll, Abrechnung), nicht in Billbee.
 - **Keine Test-Labels nötig:** Echte Labels für Tests sind kostenlos, solange sie nicht gescannt werden.
 - **Statuswechsel passt** („Im Fulfillment“, „Versendet“); die dabei ausgelösten Kunden-Mails sind gewollt. Tag „LS gedruckt“ wird nicht gebraucht.
-- **Labelformat PDF.** Druck über den Druckertreiber auf dem Zebra. Ob ZPL geht, fragt SESES noch bei Billbee an.
+- **Labelformate (21.12.2026):** DHL-PDF aus Billbee 105 × 203 mm (weißer Rand) → passt 1:1; UPS-PDF 6 × 4 Zoll quer (152 × 102 mm) → wird gedreht, 1:1 oben aufs Etikett. Die App passt jedes Label-PDF auf das Etikett ein (`etikettMm` in `js/config.js`, `RS.pdf.fitLabels`; zu große werden verkleinert, bis 3 % Übermaß nur Rand beschnitten). Windows-Treiber: Papier 103 × 199 mm.
+- **Labelformat PDF.** Druck über den Druckertreiber auf dem Zebra. **Billbee liefert nur PDF, kein ZPL** (Gabriel, 21.12.2026) – Zebra Browser Print entfällt; Druck ohne Dialog per `--kiosk-printing`.
 - **API-Limits:** max. 2 Aufrufe/Sekunde je Endpunkt und Kombination API-Schlüssel + Benutzer; darüber Fehler 429 → kurz warten, wiederholen. Lieferschein: 1 Abruf je 5 Minuten und Bestellung. Einzelne Bestellung abrufen: 6 je Minute und Bestellung. Kein Tageslimit bekannt.
 - **Bestell-ID:** Immer Kunde (Account) + Billbee-ID zusammen speichern (so umgesetzt). Ob die ID accountübergreifend eindeutig ist, fragt SESES noch an.
 
@@ -148,14 +149,14 @@ Billbee-API allgemein: Basis-URL `https://app.billbee.io/api/v1`, Header `X-Bill
 
 - **Mehrpaket-Labels:** SESES erzeugt bei schweren Bestellungen heute schon automatisch Mehrpaket-Labels (Billbee/Versanddienst). Die App teilt selbst nach Gewichtsgrenze auf. **Vor dem ersten Label-Test abstimmen**, damit keine Labels doppelt entstehen.
 - Versanddienst/-produkt: an einer echten SESES-Bestellung prüfen, ob `ShippingProviderId` / `ShippingProviderProductId` gesetzt sind (Aktion `diagnose` der Edge Function).
-- ZPL statt PDF? Billbee-ID accountübergreifend eindeutig? (fragt SESES bei Billbee an)
+- Billbee-ID accountübergreifend eindeutig? (fragt SESES bei Billbee an)
 
 ## Vorgehen
 
 1. Demo in eine saubere Struktur überführen; Datenzugriff hinter einer Schnittstelle kapseln (Demo-Daten ↔ Supabase/Billbee austauschbar).
 2. Supabase anbinden (Tabellen: Kunden/Einstellungen, Bestellstatus der App, Protokoll).
 3. Billbee anbinden – erst lesend (Bestellungen, Notizen), dann Lieferschein-PDF und Status, zuletzt Labels. Schreibende Tests nur gemeinsam mit SESES (Robin); Label-Test mit echter Bestellung + Storno.
-4. Zebra Browser Print für den Labeldruck.
+4. Labeldruck am Scan-Laptop: Zebra-Treiber, Standarddrucker, Browser mit `--kiosk-printing` (statt Zebra Browser Print, da nur PDF).
 5. Pilot mit SESES, danach Auswertung/Export ausbauen.
 
 Später (nicht jetzt): kleine Lagerverwaltung (Wareneingang per Scan, Bestand, Inventur), Bestandsabgleich mit Billbee und monday.
