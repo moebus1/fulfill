@@ -112,8 +112,10 @@
         const bw = ew * sc, bh = eh * sc;
         const left = (W - bw) / 2;
         const bottom = bh > H ? (H - bh) / 2 : H - bh;                   // Übermaß mittig beschneiden, sonst oben
-        // Gesamtdrehung gegen den Uhrzeigersinn: eigene Drehung minus /Rotate der Quelle
-        const a = ((((turn ? 90 : 0) - r) % 360) + 360) % 360;
+        // Gesamtdrehung (pdf-lib: gegen den Uhrzeigersinn): eigene Drehung minus /Rotate der Quelle
+        // Quer → im Uhrzeigersinn drehen (so steht das UPS-Label aufrecht). Ist die Quelle nur per /Rotate
+        // quer gestellt, liegt der Inhalt selbst schon hochkant: dann einfach ungedreht übernehmen.
+        const a = turn && r % 180 ? 0 : ((((turn ? 270 : 0) - r) % 360) + 360) % 360;
         const rad = a * Math.PI / 180, cos = Math.round(Math.cos(rad)), sin = Math.round(Math.sin(rad));
         const xs = [0, w0 * sc * cos, -h0 * sc * sin, w0 * sc * cos - h0 * sc * sin];
         const ys = [0, w0 * sc * sin, h0 * sc * cos, w0 * sc * sin + h0 * sc * cos];
