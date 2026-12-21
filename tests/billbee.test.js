@@ -189,3 +189,18 @@ test('PDF: Trennblatt plus Original-Lieferscheine in einem Dokument, Seiten unve
   assert.equal(doc.getPageCount(), 3);
   assert.deepEqual(doc.getPage(1).getSize(), {width: 283, height: 425}, 'Original-Seite unverändert übernommen');
 });
+
+test('Labels: jedes Format auf das Etikett 103 × 199 mm (quer wird gedreht, Übermaß bis 3 % nur beschnitten)', async () => {
+  const {PDFDocument} = globalThis.PDFLib, MM = 72 / 25.4;
+  const page = async (w, h) => { const d = await PDFDocument.create(); d.addPage([w * MM, h * MM]).drawRectangle({x: 2, y: 2, width: 20, height: 20}); return Buffer.from(await d.save()).toString('base64'); };
+  const out = await PDFDocument.load(await pdf.fitLabels([
+    {kind: 'pdf', base64: await page(105, 203)},     // DHL aus Billbee
+    {kind: 'pdf', base64: await page(152.4, 101.6)}, // 6 × 4 Zoll quer
+    {kind: 'pdf', base64: await page(210, 297)}      // A4
+  ], {wMm: 103, hMm: 199}));
+  assert.equal(out.getPageCount(), 3);
+  out.getPages().forEach(p => {
+    const {width, height} = p.getSize();
+    assert.ok(Math.abs(width / MM - 103) < 0.1 && Math.abs(height / MM - 199) < 0.1);
+  });
+});

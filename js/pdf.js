@@ -88,5 +88,41 @@
     return doc.save();
   }
 
-  RS.pdf = {build, b64ToBytes, safe};
+  /* Labels auf das Etikett bringen: jede Seite einzeln auf wMm × hMm (Standard 103 × 199 mm).
+     Quer gelieferte Labels werden gedreht; zu große verkleinert (bis 3 % Übermaß wird nur der Rand
+     beschnitten, denn Billbee-Labels haben weißen Rand), kleinere bleiben 1:1, oben mittig.
+     docs: [{kind: 'pdf', base64}] → Uint8Array */
+  async function fitLabels(docs, opts) {
+    const {PDFDocument, degrees} = lib();
+    const MM = 72 / 25.4, W = ((opts && opts.wMm) || 103) * MM, H = ((opts && opts.hMm) || 199) * MM;
+    const doc = await PDFDocument.create();
+    for (const d of docs) {
+      if (d.kind !== 'pdf') throw new Error('Unbekanntes Dokument im Labeldruck');
+      const src = await PDFDocument.load(b64ToBytes(d.base64));
+      const idx = src.getPageIndices();
+      const emb = await doc.embedPdf(src, idx);
+      idx.forEach((i, k) => {
+        const e = emb[k], r = ((src.getPage(i).getRotation().angle % 360) + 360) % 360;
+        const w0 = e.width, h0 = e.height;
+        const vw = r % 180 ? h0 : w0, vh = r % 180 ? w0 : h0;          // so wie der Betrachter die Seite sieht
+        const turn = (vw > vh) !== (W > H);                              // Hoch-/Querformat passt nicht → drehen
+        const ew = turn ? vh : vw, eh = turn ? vw : vh;
+        let sc = Math.min(W / ew, H / eh);
+        if (sc >= 0.97) sc = Math.min(1, Math.max(sc, 1));               // höchstens 3 % zu groß: nicht verkleinern
+        const bw = ew * sc, bh = eh * sc;
+        const left = (W - bw) / 2;
+        const bottom = bh > H ? (H - bh) / 2 : H - bh;                   // Übermaß mittig beschneiden, sonst oben
+        // Gesamtdrehung gegen den Uhrzeigersinn: eigene Drehung minus /Rotate der Quelle
+        const a = ((((turn ? 90 : 0) - r) % 360) + 360) % 360;
+        const rad = a * Math.PI / 180, cos = Math.round(Math.cos(rad)), sin = Math.round(Math.sin(rad));
+        const xs = [0, w0 * sc * cos, -h0 * sc * sin, w0 * sc * cos - h0 * sc * sin];
+        const ys = [0, w0 * sc * sin, h0 * sc * cos, w0 * sc * sin + h0 * sc * cos];
+        const page = doc.addPage([W, H]);
+        page.drawPage(e, {x: left - Math.min(...xs), y: bottom - Math.min(...ys), xScale: sc, yScale: sc, rotate: degrees(a)});
+      });
+    }
+    return doc.save();
+  }
+
+  RS.pdf = {build, fitLabels, b64ToBytes, safe};
 })(globalThis.RS = globalThis.RS || {});

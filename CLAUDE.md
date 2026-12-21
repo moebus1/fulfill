@@ -49,7 +49,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 
 ## Hardware
 
-- Scan-Platz: vorhandener Windows-Laptop, Zebra DS2208 Handscanner (USB, Tastatur-Emulation, sendet Enter nach Scan), Zebra ZD220d Etikettendrucker (USB, Thermodirekt, 104 mm, 203 dpi), Etiketten 100 × 150 mm.
+- Scan-Platz: vorhandener Windows-Laptop, Zebra DS2208 Handscanner (USB, Tastatur-Emulation, sendet Enter nach Scan), Zebra ZD220d Etikettendrucker (USB, Thermodirekt, 104 mm, 203 dpi), Etiketten **103 × 199 mm** (Stand 21.12.2026).
 - Büro: vorhandener PC mit A4-Drucker für Lieferscheine.
 - Es gibt **einen** Scan-Platz. Mehrere Mitarbeiter packen an ihren Tischen und holen sich dort ihr Label.
 
