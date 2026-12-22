@@ -102,7 +102,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 
 **Mehrere Kunden (später)**
 - Einstellungen je Kunde: Billbee-Zugang, Gewichtsgrenze, Palettenregel, Status-Wechsel ja/nein, Farbe/Name.
-- Der Barcode enthält die Billbee-ID. Ist sie accountübergreifend eindeutig (Bestätigung steht aus), gibt es keine Kollisionen. Sonst: Zuordnung über die von der App gedruckten Lieferscheine, bei Mehrdeutigkeit am Scan-Platz kurz nachfragen.
+- Der Barcode enthält die Billbee-ID. Sie ist laut Billbee über alle Accounts und Instanzen eindeutig (22.12.2026) – keine Kollisionen zwischen Kunden.
 
 ## Antworten von SESES (Stand 11.12.2026)
 
@@ -141,15 +141,14 @@ Billbee-API allgemein: Basis-URL `https://app.billbee.io/api/v1`, Header `X-Bill
 - **Keine Test-Labels nötig:** Echte Labels für Tests sind kostenlos, solange sie nicht gescannt werden.
 - **Statuswechsel passt** („Im Fulfillment“, „Versendet“); die dabei ausgelösten Kunden-Mails sind gewollt. Tag „LS gedruckt“ wird nicht gebraucht.
 - **Labelformate (21.12.2026):** DHL-PDF aus Billbee 105 × 203 mm (weißer Rand) → passt 1:1; UPS-PDF 6 × 4 Zoll quer (152 × 102 mm) → wird gedreht, 1:1 oben aufs Etikett. Die App passt jedes Label-PDF auf das Etikett ein (`etikettMm` in `js/config.js`, `RS.pdf.fitLabels`; zu große werden verkleinert, bis 3 % Übermaß nur Rand beschnitten). Windows-Treiber: Papier 103 × 199 mm.
-- **Labelformat PDF.** Druck über den Druckertreiber auf dem Zebra. **Billbee liefert nur PDF, kein ZPL** (Gabriel, 21.12.2026) – Zebra Browser Print entfällt; Druck ohne Dialog per `--kiosk-printing`.
-- **API-Limits:** max. 2 Aufrufe/Sekunde je Endpunkt und Kombination API-Schlüssel + Benutzer; darüber Fehler 429 → kurz warten, wiederholen. Lieferschein: 1 Abruf je 5 Minuten und Bestellung. Einzelne Bestellung abrufen: 6 je Minute und Bestellung. Kein Tageslimit bekannt.
-- **Bestell-ID:** Immer Kunde (Account) + Billbee-ID zusammen speichern (so umgesetzt). Ob die ID accountübergreifend eindeutig ist, fragt SESES noch an.
+- **Labelformat PDF.** Druck über den Druckertreiber auf dem Zebra. **Billbee liefert nur PDF, kein ZPL** (Gabriel 21.12.2026, vom Billbee-Support bestätigt 22.12.2026) – Zebra Browser Print entfällt; Druck ohne Dialog per `--kiosk-printing`.
+- **API-Limits:** max. 2 Aufrufe/Sekunde **und 120 pro Minute** je Endpunkt, gezählt nach IP, Client und Endpunkt (Billbee-Support, 22.12.2026; die Bremse der Edge Function hält 550 ms Abstand je Endpunkt, also höchstens ~109/min); darüber Fehler 429 → kurz warten, wiederholen. Lieferschein: 1 Abruf je 5 Minuten und Bestellung. Einzelne Bestellung abrufen: 6 je Minute und Bestellung. Kein Tageslimit bekannt.
+- **Bestell-ID:** Immer Kunde (Account) + Billbee-ID zusammen speichern (so umgesetzt). Die Billbee-ID ist laut Billbee-Support über alle Accounts und Instanzen eindeutig (22.12.2026).
 
 ## Noch offen
 
 - **Mehrpaket-Labels:** SESES erzeugt bei schweren Bestellungen heute schon automatisch Mehrpaket-Labels (Billbee/Versanddienst). Die App teilt selbst nach Gewichtsgrenze auf. **Vor dem ersten Label-Test abstimmen**, damit keine Labels doppelt entstehen.
 - Versanddienst/-produkt: an einer echten SESES-Bestellung prüfen, ob `ShippingProviderId` / `ShippingProviderProductId` gesetzt sind (Aktion `diagnose` der Edge Function).
-- Billbee-ID accountübergreifend eindeutig? (fragt SESES bei Billbee an)
 
 ## Vorgehen
 
