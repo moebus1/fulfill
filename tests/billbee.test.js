@@ -204,3 +204,12 @@ test('Labels: jedes Format auf das Etikett 103 × 199 mm (quer wird gedreht, Üb
     assert.ok(Math.abs(width / MM - 103) < 0.1 && Math.abs(height / MM - 199) < 0.1);
   });
 });
+
+test('Scan-Platz: Steuer-Barcode auch bei US-Tastaturlayout des Scanners (ß statt -)', async () => {
+  const ds = {findOrdersByCode: async () => [], addLog: async () => {}};
+  const st = scan.createScanStation({ds, onChange: () => {}, printLabels: () => {}, customerOf: () => L.withDefaults({name: 'SESES'})});
+  await st.handleScan('CMDßPALETTE');
+  assert.equal(st.state.armed, 'PALETTE');
+  await st.handleScan('cmdßabbruch');
+  assert.equal(st.state.armed, null);
+});

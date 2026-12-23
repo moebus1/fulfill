@@ -37,7 +37,8 @@
     // Scans nacheinander abarbeiten, auch wenn der Scanner schneller ist als Billbee
     let queue = Promise.resolve();
     function handleScan(raw) {
-      const code = String(raw || '').trim();
+      // Scanner mit US-Tastaturlayout an deutschem Windows: aus „-“ wird „ß“ (Steuer-Barcodes CMD-…)
+      const code = String(raw || '').trim().replace(/ß/g, '-');
       if (!code) return queue;
       const t = now();
       if (L.isDoubleScan(state.last, code, t)) return queue;   // versehentlicher Doppelscan
