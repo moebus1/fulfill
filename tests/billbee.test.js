@@ -27,7 +27,7 @@ test('Billbee-Bestellung → Datenmodell der App', async () => {
   assert.equal(o.no, 'SES-1001');
   assert.equal(o.status, 'bezahlt');
   assert.equal(o.carrier, 'DHL');
-  assert.deepEqual([o.shipping.providerId, o.shipping.productId], [11, 22]);
+  assert.deepEqual([o.shipping.providerId, o.shipping.productId], ['11', '22']);
   assert.equal(o.items.length, 1, 'Gutschein zählt nicht');
   assert.equal(o.weightKg, 16.8, 'Gewicht aus Artikeln, wenn Billbee kein Versandgewicht liefert');
   assert.equal(o.note, 'Grußkarte beilegen · Bitte klingeln');
@@ -53,7 +53,7 @@ function fakeFetch(responses) {
     calls.push({url, init});
     const r = responses.shift() || {status: 200, body: {Data: {}}};
     return {status: r.status, ok: r.status >= 200 && r.status < 300, headers: {get: () => null},
-            text: async () => JSON.stringify(r.body || {})};
+            text: async () => r.raw != null ? r.raw : JSON.stringify(r.body || {})};
   };
   return {fn, calls};
 }
@@ -89,6 +89,28 @@ test('Billbee-Client: Lieferschein, Label, verständliche Fehler', async () => {
   assert.deepEqual(JSON.parse(f.calls[1].init.body), {OrderId: 5, ProviderId: 11, ProductId: 22, WeightInGram: 16800, ChangeStateToSend: false});
   await assert.rejects(c.deliveryNote('5'), /erst nach 5 Minuten/);
   await assert.rejects(c.setState('5', 16), /Zugang abgelehnt/);
+});
+
+test('Große Billbee-IDs (über 2^53) bleiben exakt – beim Lesen und beim Senden', async () => {
+  const {createBillbeeClient, parseJsonSafe, mapOrder} = await bb();
+  const raw = '{"Data":{"BillBeeOrderId":20000000122079427,"OrderNumber":"A-1","ShipWeightKg":1.5,'
+    + '"SellerComment":"Text mit 12345678901234567 und \\"Zitat\\": 20000000122079427","Neg":-12,"E":1e3}}';
+  const j = parseJsonSafe(raw);
+  assert.equal(j.Data.BillBeeOrderId, '20000000122079427');
+  assert.equal(j.Data.SellerComment, 'Text mit 12345678901234567 und "Zitat": 20000000122079427');
+  assert.deepEqual([j.Data.ShipWeightKg, j.Data.Neg, j.Data.E], [1.5, -12, 1000]);
+  assert.equal(mapOrder(j.Data, 'seses').id, '20000000122079427');
+  assert.notEqual(String(JSON.parse(raw).Data.BillBeeOrderId), '20000000122079427', 'JSON.parse würde runden');
+  const f = fakeFetch([
+    {status: 200, raw: '{"Data":{"BillBeeOrderId":20000000122079427,"OrderNumber":"A-1"}}'},
+    {status: 200, body: {Data: {ShippingId: 'S', LabelDataPdf: 'TA=='}}}
+  ]);
+  const c = createBillbeeClient({apiKey: 'K', user: 'u', password: 'p', fetch: f.fn, sleep: async () => {}});
+  assert.equal((await c.order('20000000122079427')).BillBeeOrderId, '20000000122079427');
+  assert.match(f.calls[0].url, /\/orders\/20000000122079427$/);
+  await c.label('20000000122079427', {providerId: '20000000000000011', productId: '22', weightKg: 1});
+  assert.match(f.calls[1].init.body, /"OrderId":20000000122079427,"ProviderId":20000000000000011,"ProductId":22,/);
+  await assert.rejects(c.label('12a', {providerId: '1', productId: '2', weightKg: 1}), /Ungültige ID/);
 });
 
 test('Billbee-Client: offene Bestellungen nur mit Status Bestätigt und Im Fulfillment, nicht Bezahlt', async () => {
@@ -136,7 +158,8 @@ test('Bestellquelle Billbee: Aufrufe der Edge Function und Fehlertexte', async (
   const l = await q.createLabel(o, {weightKg: 16.8});
   assert.equal(l.tracking, 'T1');
   assert.deepEqual(client.calls.find(c => c.body.aktion === 'label').body,
-    {aktion: 'label', kunde: 'seses', id: '98765432101', providerId: 11, productId: 22, gewichtKg: 16.8});
+    {aktion: 'label', kunde: 'seses', id: '98765432101', nr: 'SES-1001', providerId: '11', productId: '22', gewichtKg: 16.8});
+  assert.equal(client.calls.find(c => c.body.aktion === 'lieferschein').body.nr, 'SES-1001');
   await assert.rejects(q.setStatus(o, 'fulfillment'), /Zugang abgelehnt/);
   await assert.rejects(q.createLabel({...o, shipping: {}}, {weightKg: 1}), /Versanddienst fehlt/);
 });

@@ -53,11 +53,11 @@ export function mapOrder(o, customerId) {
     billbeeState: o.State,
     carrier: o.ShippingProviderName || '',
     shipping: {
-      providerId: o.ShippingProviderId || null,
-      productId: o.ShippingProviderProductId || null,
+      providerId: o.ShippingProviderId ? String(o.ShippingProviderId) : null,
+      productId: o.ShippingProviderProductId ? String(o.ShippingProviderProductId) : null,
       providerName: o.ShippingProviderName || '',
       productName: o.ShippingProviderProductName || '',
-      profileId: o.ShippingProfileId || null
+      profileId: o.ShippingProfileId ? String(o.ShippingProfileId) : null
     },
     items,
     weightKg,
@@ -68,6 +68,36 @@ export function mapOrder(o, customerId) {
     shippedToday: o.State === STATE.VERSENDET && o.ShippedAt ? Date.parse(o.ShippedAt) : null
   };
 }
+
+// ---------- Große IDs verlustfrei ----------
+// Billbee-IDs sind int64 und liegen teils über 2^53 (z. B. 20000000122079427). JSON.parse würde sie runden
+// (auf Vielfache von 4) und damit eine falsche, womöglich fremde Bestellung treffen. Deshalb werden ganze Zahlen
+// ab 16 Stellen vor dem Parsen in Text umgewandelt und beim Senden wieder als exakte Zahl geschrieben.
+export function parseJsonSafe(text) {
+  let out = '', i = 0, start = 0, inStr = false;
+  while (i < text.length) {
+    const c = text[i];
+    if (inStr) {
+      if (c === '\\') i += 2;
+      else { if (c === '"') inStr = false; i++; }
+      continue;
+    }
+    if (c === '"') { inStr = true; i++; continue; }
+    if (c === '-' || (c >= '0' && c <= '9')) {
+      let j = i + 1;
+      while (j < text.length && /[0-9.eE+\-]/.test(text[j])) j++;
+      const lit = text.slice(i, j);
+      if (/^-?\d{16,}$/.test(lit)) { out += text.slice(start, i) + '"' + lit + '"'; start = j; }
+      i = j; continue;
+    }
+    i++;
+  }
+  return JSON.parse(out + text.slice(start));
+}
+// Ganze Zahl als Text (nur Ziffern) → exakt; für den Body an Billbee
+const BIG = '\u0000big:';
+export const bigId = v => { const t = String(v == null ? '' : v).trim(); if (!/^\d{1,20}$/.test(t)) throw new BillbeeError('Ungültige ID: ' + t, 400); return BIG + t; };
+export const stringifySafe = obj => JSON.stringify(obj).replace(/"\\u0000big:(\d+)"/g, '$1');
 
 // ---------- HTTP mit Bremse und Wiederholung ----------
 export class BillbeeError extends Error {
@@ -108,7 +138,7 @@ export function createBillbeeClient(opts) {
         method,
         headers: {'X-Billbee-Api-Key': opts.apiKey, 'Authorization': auth, 'Accept': 'application/json',
                   ...(body ? {'Content-Type': 'application/json'} : {})},
-        body: body ? JSON.stringify(body) : undefined
+        body: body ? stringifySafe(body) : undefined
       });
       if (res.status === 429 && attempt < RETRIES) {
         const ra = Number(res.headers && res.headers.get ? res.headers.get('Retry-After') : 0);
@@ -117,7 +147,7 @@ export function createBillbeeClient(opts) {
       }
       const text = await res.text();
       let json = null;
-      try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
+      try { json = text ? parseJsonSafe(text) : null; } catch (e) { json = null; }
       if (!res.ok) {
         const msg = res.status === 429 ? 'Billbee: zu viele Anfragen, bitte kurz warten'
           : res.status === 401 || res.status === 403 ? 'Billbee: Zugang abgelehnt (API-Schlüssel, Benutzer oder Passwort prüfen)'
@@ -167,7 +197,7 @@ export function createBillbeeClient(opts) {
     },
     async label(id, {providerId, productId, weightKg}) {
       const r = await call('POST', '/shipment/shipwithlabel', {
-        OrderId: Number(id), ProviderId: providerId, ProductId: productId,
+        OrderId: bigId(id), ProviderId: bigId(providerId), ProductId: bigId(productId),
         WeightInGram: Math.round(weightKg * 1000), ChangeStateToSend: false
       });
       const d = (r && r.Data) || {};
