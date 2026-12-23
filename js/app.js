@@ -139,27 +139,38 @@
 
   // ---------- Aktionen im Büro ----------
   // Lieferscheine in Stapeln mit internem Trennblatt; Demo als HTML-Muster, Billbee als Original-PDF
+  // Eine fehlerhafte Bestellung hält den Stapel nicht auf: sie wird übersprungen, bleibt „Neu“ und wird am Ende gemeldet.
   async function printDeliveryNotes(list, withStacks) {
     if (!list.length) return;
-    const groups = withStacks ? L.groupStacks(list, ctx.custOf) : [{stack: null, orders: L.sortForPrint(list)}];
     busy(`Lieferscheine werden geholt … (0 von ${list.length})`);
-    const parts = [];
+    const notes = new Map(), failed = [];
     let done = 0;
     try {
-      for (const g of groups) {
-        if (g.stack) parts.push({sep: {stack: g.stack, orders: g.orders, custOf: ctx.custOf}});
-        for (const o of g.orders) {
-          parts.push(await ds.getDeliveryNote(o));
-          busy(`Lieferscheine werden geholt … (${++done} von ${list.length})`);
-        }
+      for (const o of list) {
+        try { notes.set(o, await ds.getDeliveryNote(o)); }
+        catch (e) { failed.push({o, msg: (e && e.message) || String(e)}); }
+        busy(`Lieferscheine werden geholt … (${++done} von ${list.length})`);
       }
-      if (parts.every(p => p.sep || p.kind === 'html')) {
-        RS.print.printHTML(parts.map(p => p.sep ? RS.print.separatorHTML(p.sep.stack, p.sep.orders, p.sep.custOf) : p.html).join(''), 'a4');
-      } else {
-        RS.print.printPdf(await RS.pdf.build(parts));
+      const ok = list.filter(o => notes.has(o));
+      if (ok.length) {
+        const groups = withStacks ? L.groupStacks(ok, ctx.custOf) : [{stack: null, orders: L.sortForPrint(ok)}];
+        const parts = [];
+        for (const g of groups) {
+          if (g.stack) parts.push({sep: {stack: g.stack, orders: g.orders, custOf: ctx.custOf}});
+          g.orders.forEach(o => parts.push(notes.get(o)));
+        }
+        if (parts.every(p => p.sep || p.kind === 'html')) {
+          RS.print.printHTML(parts.map(p => p.sep ? RS.print.separatorHTML(p.sep.stack, p.sep.orders, p.sep.custOf) : p.html).join(''), 'a4');
+        } else {
+          RS.print.printPdf(await RS.pdf.build(parts));
+        }
+        await ds.markPrinted(ok);
       }
     } finally { busy(''); }
-    await ds.markPrinted(list);
+    if (failed.length) {
+      throw new Error(`${failed.length} von ${list.length} Lieferscheinen nicht gedruckt (bleiben bei „Neu“):\n`
+        + failed.map(f => `• ${f.o.no || f.o.id} (Billbee-ID ${f.o.id}): ${f.msg}`).join('\n'));
+    }
   }
   // Hinweis „bitte warten“ während langsamer Billbee-Abrufe
   function busy(text) {
