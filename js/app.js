@@ -28,7 +28,7 @@
 
   // ---------- Geräte-Einstellungen (nur dieser Browser) ----------
   const DEV_KEY = 'rofruscan_geraet';
-  const device = Object.assign({printMode: 'preview', customerId: null},
+  const device = Object.assign({printMode: useSupabase ? 'dialog' : 'preview', customerId: null},   // echt: Labels sofort drucken
     (() => { try { return JSON.parse(localStorage.getItem(DEV_KEY)) || {}; } catch (e) { return {}; } })());
   const saveDevice = () => { try { localStorage.setItem(DEV_KEY, JSON.stringify(device)); } catch (e) {} };
 
@@ -215,6 +215,12 @@
       case 'scan-demo': return station.simulate($('#demo-sel').value);
       case 'cmd': return station.simulate(id);
       case 'print-labels': if (station.state.labels.length) await RS.print.printDocs(station.state.labels.map(l => l.doc), 'label'); return;
+      case 'open-labels': {
+        // Fenster sofort (noch im Klick) öffnen, sonst blockiert der Browser es als Popup
+        const w = window.open('', '_blank');
+        if (station.state.labels.length) await RS.print.openDocs(station.state.labels.map(l => l.doc), 'label', w);
+        return;
+      }
       case 'print-cmds': RS.print.printHTML(RS.print.commandsHTML(), 'a4'); return;
       case 'range': {
         const f = $('#r-from').value, t = $('#r-to').value;
