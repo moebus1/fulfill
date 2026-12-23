@@ -26,7 +26,7 @@
   // Büro: Listen, Lieferscheindruck, Übergabeliste
   function buero(ctx) {
     const cust = ctx.cust, mine = ctx.orders.filter(o => o.customerId === cust.id);
-    const neu = mine.filter(L.isNew);
+    const {ohne: neu, mit: neuHinweis} = L.splitNew(mine);
     const inArb = mine.filter(o => o.status === 'fulfillment' && !o.spedition);
     const sped = mine.filter(o => o.spedition && o.status !== 'versendet');
     const today = mine.filter(o => o.status === 'versendet' && (isToday(o.shippedAt) || isToday(o.dsvAt)));
@@ -36,10 +36,23 @@
     const table = (list, extraHead, extraCell) => list.length
       ? `<table><thead><tr>${HEAD}${extraHead}</tr></thead><tbody>${list.map((o, i) => `<tr>${orderCells(o, cust, i)}${extraCell(o)}</tr>`).join('')}</tbody></table>`
       : '<div class="empty">Keine Bestellungen.</div>';
+    // Neu-Listen: anhaken und gesammelt drucken; Kästchen im Tabellenkopf = alle markieren
+    const isSel = o => ctx.selected.has(o.id);
+    const pickTable = (key, list) => {
+      if (!list.length) return '<div class="empty">Keine Bestellungen.</div>';
+      const n = list.filter(isSel).length;
+      return `<table data-list="${key}"><thead><tr><th class="pick"><label title="Alle markieren"><input type="checkbox" data-selall="${key}" ${n === list.length ? 'checked' : ''}> Alle</label></th>${HEAD}<th></th></tr></thead><tbody>${
+        list.map((o, i) => `<tr class="${isSel(o) ? 'sel' : ''}"><td class="pick"><label><input type="checkbox" data-sel="${esc(o.id)}" aria-label="Bestellung ${esc(o.no)} auswählen" ${isSel(o) ? 'checked' : ''}></label></td>${orderCells(o, cust, i)}<td><button class="small" data-act="print-one" data-id="${esc(o.id)}">LS drucken</button></td></tr>`).join('')}</tbody></table>`;
+    };
+    const pickButton = (key, list) => {
+      const n = list.filter(isSel).length;
+      return `<button class="primary" data-act="print-selected" data-id="${key}" ${n ? '' : 'disabled'}>Ausgewählte drucken (<span data-count="${key}">${n}</span>)</button>`;
+    };
     const stackHint = L.groupStacks(neu, () => cust).map(g => `${g.stack.title} (${g.orders.length})`).join(' · ');
     return `
     <div class="kpis">
       <div class="kpi"><b>${neu.length}</b><span>Neu</span></div>
+      <div class="kpi"><b>${neuHinweis.length}</b><span>Neu mit Hinweis</span></div>
       <div class="kpi"><b>${inArb.length}</b><span>Im Fulfillment</span></div>
       <div class="kpi"><b>${sped.length}</b><span>Spedition offen</span></div>
       <div class="kpi"><b>${today.length}</b><span>Heute versendet (Bestellungen)</span></div>
@@ -47,13 +60,16 @@
       <div class="kpi"><b>${pal}</b><span>Paletten heute</span></div>
     </div>
     <div class="bar">
-      <button class="primary" data-act="print-new" ${neu.length ? '' : 'disabled'}>Neue Lieferscheine drucken (${neu.length})</button>
       <button data-act="handover">Übergabeliste drucken</button>
       ${ctx.canAddDemo ? '<button data-act="demo-add">Demo: 3 neue Bestellungen erzeugen</button>' : ''}
     </div>
-    ${neu.length ? `<div class="hint" style="margin-top:-6px">Druckreihenfolge: ${stackHint} – jeder Stapel mit internem Trennblatt.</div>` : ''}
     <section class="sec sec-neu"><h2>Neu <span class="n">– noch kein Lieferschein gedruckt</span></h2>
-    ${table(neu, '<th></th>', o => `<td><button class="small" data-act="print-one" data-id="${esc(o.id)}">LS drucken</button></td>`)}</section>
+    ${neu.length ? `<div class="bar"><button data-act="print-new">Alle drucken (${neu.length})</button>${pickButton('neu', neu)}</div>
+    <div class="hint sec-hint">Druckreihenfolge: ${stackHint} – jeder Stapel mit internem Trennblatt.</div>` : ''}
+    ${pickTable('neu', neu)}</section>
+    <section class="sec sec-hin"><h2>Neu mit Hinweis <span class="n">– erst Hinweis lesen, dann drucken</span></h2>
+    ${neuHinweis.length ? `<div class="bar">${pickButton('hinweis', neuHinweis)}</div>` : ''}
+    ${pickTable('hinweis', neuHinweis)}</section>
     <section class="sec sec-ful"><h2>Im Fulfillment <span class="n">– Lieferschein gedruckt, noch nicht versendet</span></h2>
     ${table(inArb, '<th>Gedruckt</th><th></th>', o => `<td class="nowrap">${o.printedAt ? age(o.printedAt) : '–'}</td><td><button class="small" data-act="print-one" data-id="${esc(o.id)}">Nachdrucken</button></td>`)}</section>
     <section class="sec"><h2>Spedition offen <span class="n">– DSV-Auftrag anlegen, dann Sendungsnummer eintragen</span></h2>

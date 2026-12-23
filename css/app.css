@@ -31,6 +31,13 @@ tr:last-child td{border-bottom:none}
 .sec{border-radius:12px;padding:2px 12px 12px;margin-top:18px}
 .sec h2{margin-top:12px}
 .sec-neu{background:#fdecf2}
+.sec-hin{background:#fff6d1}
+.sec .bar{margin:10px 0}
+.sec-hint{margin:-4px 0 10px}
+th.pick,td.pick{padding:0;width:1%;white-space:nowrap}
+.pick label{display:flex;align-items:center;gap:6px;padding:8px 10px;cursor:pointer}
+.pick input{width:22px;height:22px;margin:0;cursor:pointer;accent-color:var(--brand)}
+tr.sel td{background:#e3f1e6}
 .sec-ful{background:#e8f1fb}
 .sec-ver{background:#e7f5e9}
 button.small{white-space:nowrap}

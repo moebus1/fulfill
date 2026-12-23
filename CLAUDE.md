@@ -94,8 +94,9 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 - Palette: kein Paketlabel; im Büro unter „Spedition offen“ DSV-Auftrag anlegen (manuell), Sendungsnummer in der App eintragen → Versendet.
 
 **Büro-Ansicht**
-- Listen: Neu · Im Fulfillment (mit Alter, „seit gestern“) · Spedition offen · Heute versendet. Notizen/Palette/Paketanzahl als Vermerke in der Liste.
-- Listen farbig hinterlegt (Neu rosa, Im Fulfillment blau, Heute versendet grün), laufende Nummer je Liste statt der langen Bestellnummer (die steht im Tooltip). Spalten: Bestelldatum, Empfänger, Inhalt kompakt ohne Preise, Gewicht, Versand, Notiz. Listen aktualisieren sich alle 2 Minuten aus Billbee.
+- Listen: Neu · Neu mit Hinweis · Im Fulfillment (mit Alter, „seit gestern“) · Spedition offen · Heute versendet. Notizen/Palette/Paketanzahl als Vermerke in der Liste.
+- **„Neu mit Hinweis“** (Entscheidung Gabriel, 23.12.2026): neue Bestellungen mit Notiz stehen nur dort, nicht in „Neu“. „Alle drucken“ druckt nur „Neu“. In beiden Listen Bestellungen anhaken (Kopf = alle markieren) und gesammelt drucken. Palette per Tag und fehlendes Gewicht ohne Notiz bleiben in „Neu“ und kommen in ihre eigenen Stapel.
+- Listen farbig hinterlegt (Neu rosa, Neu mit Hinweis gelb, Im Fulfillment blau, Heute versendet grün), laufende Nummer je Liste statt der langen Bestellnummer (die steht im Tooltip). Spalten: Bestelldatum, Empfänger, Inhalt kompakt ohne Preise, Gewicht, Versand, Notiz. Listen aktualisieren sich alle 2 Minuten aus Billbee.
 - Nachdruck einzelner Lieferscheine, Übergabeliste je Versanddienst für den Fahrer.
 
 **Protokoll / Abrechnung**

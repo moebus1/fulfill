@@ -20,6 +20,9 @@
 
   // Nur „Bestätigt“ gilt als neu (Entscheidung 18.12.2026: „Bezahlt“ wird ignoriert)
   const isNew = o => o.status === 'bestaetigt';
+  // Notiz vorhanden → im Büro eigene Liste „Neu mit Hinweis“, damit „Neu“ auf einmal gedruckt werden kann
+  const hasNote = o => !!String(o.note || '').trim();
+  const splitNew = list => ({ohne: list.filter(o => isNew(o) && !hasNote(o)), mit: list.filter(o => isNew(o) && hasNote(o))});
   // Stichtag (js/config.js „bestellungenAb“): ältere Bestellungen ignoriert die App. Ohne Datum: zählt mit.
   const orderDate = o => o.ordered || o.created || null;
   const inScope = (o, minMs) => !minMs || !orderDate(o) || orderDate(o) >= minMs;
@@ -69,7 +72,7 @@
     if (shippingMissing(o) && !goesOnPalette(o, c)) f.push(['red', 'VERSAND FEHLT']);
     if (goesOnPalette(o, c)) f.push(['blue', 'PALETTE']);
     else { const n = pkgCount(o.weightKg, c.limitKg); if (n > 1) f.push(['orange', n + ' PAKETE']); }
-    if (o.note) f.push(['yellow', 'HINWEIS']);
+    if (hasNote(o)) f.push(['yellow', 'HINWEIS']);
     if (paletteWarn(o, c)) f.push(['yellow', 'Palette erwähnt?']);
     return f;
   }
@@ -84,7 +87,7 @@
   function stackOf(o, cust) {
     if (goesOnPalette(o, cust)) return 'palette';
     if (o.weightKg == null) return 'klaeren';
-    if (o.note) return 'hinweis';
+    if (hasNote(o)) return 'hinweis';
     return 'normal';
   }
   // Hauptartikel = Position mit der größten Menge
@@ -123,7 +126,7 @@
 
   RS.logic = {
     STATUS, CUSTOMER_DEFAULTS, withDefaults, STACKS,
-    isNew, orderDate, inScope, qtySum, activeShip, orderWeight, missingWeightItems,
+    isNew, hasNote, splitNew, orderDate, inScope, qtySum, activeShip, orderWeight, missingWeightItems,
     isPalette, paletteWarn, goesOnPalette, pkgCount, splitWeights, extraWeight,
     flags, shippingMissing, scannable, stackOf, mainSku, sortForPrint, groupStacks, stats, csv,
     DOUBLE_SCAN_MS, NOTE_CONFIRM_MS, EXTRA_CONFIRM_MS, isDoubleScan, dayStart
