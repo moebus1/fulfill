@@ -32,6 +32,8 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 | `js/views.js`, `js/app.js` | Ansichten; Start, Ereignisse, Wahl des Datenzugriffs |
 | `tests/` | `npm test` (Node, ohne Abhängigkeiten) |
 
+- **Bei jeder Änderung an JS/CSS die Version in `index.html` erhöhen** (`?v=…` an allen eigenen Dateien, gleich für alle; Test `tests/version.test.js`). Sonst laden Browser alte Dateien aus dem Zwischenspeicher. Die Version steht in Einstellungen → Verbindung.
+
 - Mit ausgefüllter `js/config.js` nutzt die App Supabase (Anmeldung per E-Mail/Passwort, Benutzer legt nur der Admin an). Bestelldaten kommen dann aus der Bestellquelle (`bestellquelle: 'billbee'` seit 18.12.2026, `'demo'` für erfundene Bestellungen); in Supabase liegen nur App-Daten ohne Endkundenadressen. Einstellungen je Kunde liegen in der Tabelle `kunden`, Druckmodus und gewählter Kunde je Gerät bleiben im Browser.
 - Start mit **einem Kunden: SESES**. Weitere Kunden kommen später, die Architektur muss das von Anfang an erlauben.
 
