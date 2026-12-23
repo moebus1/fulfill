@@ -121,7 +121,7 @@ export function createBillbeeClient(opts) {
       if (!res.ok) {
         const msg = res.status === 429 ? 'Billbee: zu viele Anfragen, bitte kurz warten'
           : res.status === 401 || res.status === 403 ? 'Billbee: Zugang abgelehnt (API-Schlüssel, Benutzer oder Passwort prüfen)'
-          : res.status === 404 ? 'Billbee: nicht gefunden'
+          : res.status === 404 ? 'Billbee: nicht gefunden bei ' + key + ' – ' + errorDetail(json, text)
           : 'Billbee: Fehler ' + res.status + ' bei ' + key + ' – ' + errorDetail(json, text);
         throw new BillbeeError(msg, res.status);
       }
