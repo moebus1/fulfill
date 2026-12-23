@@ -149,7 +149,10 @@
         <option value="preview" ${d.printMode === 'preview' ? 'selected' : ''}>Nur Vorschau am Bildschirm</option>
         <option value="dialog" ${d.printMode === 'dialog' ? 'selected' : ''}>Direkt Druckdialog öffnen</option>
       </select>
-      <div class="hint">Später druckt der Scan-Platz über Zebra Browser Print ohne Druckdialog auf den Etikettendrucker.</div>
+      <div class="hint">Ohne Druckfenster: Browser über die Verknüpfung mit <code>--kiosk-printing</code> starten, Zebra als Standarddrucker.</div>
+      <h2>Steuer-Barcodes</h2>
+      <div class="hint">A4-Blatt mit PALETTE, STORNO und ABBRUCH für den Scan-Platz. In einem normal gestarteten Browser drucken (nicht über die Kiosk-Verknüpfung, sonst landet es auf dem Zebra).</div>
+      <div class="bar"><button data-act="print-cmds">Steuer-Barcodes drucken</button></div>
       <h2>Verbindung</h2>
       <div>Datenquelle: <b>${esc(ctx.source)}</b></div>
       ${ctx.user ? `<div style="margin-top:6px">Angemeldet als <b>${esc(ctx.user)}</b></div><div class="bar"><button data-act="logout">Abmelden</button></div>` : ''}
