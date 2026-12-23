@@ -26,21 +26,33 @@
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
     f.onload = () => setTimeout(() => {
       try { f.contentWindow.focus(); f.contentWindow.print(); }
-      catch (e) { window.open(url, '_blank'); }   // Browser druckt PDFs im Rahmen nicht → neuer Tab
+      catch (e) { console.error(e); window.open(url, '_blank'); }   // Browser druckt PDFs im Rahmen nicht → neuer Tab
     }, 300);
     f.src = url;
     document.body.appendChild(f);
+  }
+  // PDF-Dokumente zu einem PDF: Labels aufs Etikett eingepasst, sonst unverändert hintereinander
+  async function pdfOf(docs, kind) {
+    if (kind === 'label') {
+      const m = String((RS.config && RS.config.etikettMm) || '103x199').match(/^(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)$/i);
+      const size = m ? {wMm: parseFloat(m[1].replace(',', '.')), hMm: parseFloat(m[2].replace(',', '.'))} : {};
+      return RS.pdf.fitLabels(docs, size);
+    }
+    return RS.pdf.build(docs);
   }
   // Dokumente drucken: HTML-Muster (Demo) oder PDFs (Billbee), nicht gemischt
   async function printDocs(docs, kind) {
     if (!docs.length) return;
     if (docs.every(d => d.kind === 'html')) return printHTML(docs.map(docHTML).join(''), kind);
-    if (kind === 'label') {
-      const m = String((RS.config && RS.config.etikettMm) || '103x199').match(/^(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)$/i);
-      const size = m ? {wMm: parseFloat(m[1].replace(',', '.')), hMm: parseFloat(m[2].replace(',', '.'))} : {};
-      return printPdf(await RS.pdf.fitLabels(docs, size));
-    }
-    printPdf(await RS.pdf.build(docs));
+    printPdf(await pdfOf(docs, kind));
+  }
+  // PDF in einem neuen Tab anzeigen (zum Drucken von Hand mit Druckerwahl); w = vorab geöffnetes Fenster
+  async function openDocs(docs, kind, w) {
+    try {
+      if (docs.every(d => d.kind === 'html')) { if (w) w.close(); return printDocs(docs, kind); }
+      const url = URL.createObjectURL(new Blob([await pdfOf(docs, kind)], {type: 'application/pdf'}));
+      if (w) w.location.href = url; else window.open(url, '_blank');
+    } catch (e) { if (w) w.close(); throw e; }
   }
 
   // Internes Trennblatt vor jedem Stapel – wird nicht beigelegt
@@ -83,5 +95,5 @@
       `<div class="cmd"><b>${t}</b>${barcodeSVG(code, 60)}<div>${esc(code)}</div><div style="margin-top:2mm;font-size:10pt">${d}</div></div>`).join('')}</div>`;
   }
 
-  RS.print = {printHTML, printPdf, printDocs, docHTML, separatorHTML, handoverHTML, commandsHTML};
+  RS.print = {printHTML, printPdf, printDocs, openDocs, docHTML, separatorHTML, handoverHTML, commandsHTML};
 })(globalThis.RS = globalThis.RS || {});

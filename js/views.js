@@ -83,7 +83,8 @@
       <div><h2>Labels ${preview ? '(Vorschau)' : ''}</h2>
         ${labels.length ? `<div class="labels">${labels.map(l => `<div class="lwrap">${l.doc.html}</div>`).join('')}</div>` : ''}
         ${pdfLabels.length ? `<ul class="recent">${pdfLabels.map((l, i) => `<li class="green"><b>Label ${i + 1}</b> · ${esc(l.tracking)}</li>`).join('')}</ul>` : ''}
-        ${st.labels.length ? '<div class="bar"><button data-act="print-labels">Labels drucken</button></div>' : '<div class="empty">Nach dem Scan erscheinen hier die Labels.</div>'}
+        ${st.labels.length ? `<div class="bar"><button data-act="print-labels">Labels drucken</button>${pdfLabels.length ? ' <button data-act="open-labels">Als PDF öffnen</button>' : ''}</div>
+          <div class="hint">Nochmal drucken: hier klicken, nicht neu scannen (erneuter Scan = Zusatzlabel).</div>` : '<div class="empty">Nach dem Scan erscheinen hier die Labels.</div>'}
       </div>
     </div>
     ${ctx.demo ? demoTools(ctx) : ''}`;
@@ -146,8 +147,8 @@
       <h2>Dieses Gerät</h2>
       <label>Labeldruck am Scan-Platz</label>
       <select data-dev="printMode">
-        <option value="preview" ${d.printMode === 'preview' ? 'selected' : ''}>Nur Vorschau am Bildschirm</option>
-        <option value="dialog" ${d.printMode === 'dialog' ? 'selected' : ''}>Direkt Druckdialog öffnen</option>
+        <option value="dialog" ${d.printMode === 'dialog' ? 'selected' : ''}>Nach jedem Scan automatisch drucken</option>
+        <option value="preview" ${d.printMode === 'preview' ? 'selected' : ''}>Nicht automatisch drucken (nur anzeigen)</option>
       </select>
       <div class="hint">Ohne Druckfenster: Browser über die Verknüpfung mit <code>--kiosk-printing</code> starten, Zebra als Standarddrucker.</div>
       <h2>Steuer-Barcodes</h2>
