@@ -154,6 +154,7 @@
       <div class="hint">A4-Blatt mit PALETTE, STORNO und ABBRUCH für den Scan-Platz. In einem normal gestarteten Browser drucken (nicht über die Kiosk-Verknüpfung, sonst landet es auf dem Zebra).</div>
       <div class="bar"><button data-act="print-cmds">Steuer-Barcodes drucken</button></div>
       <h2>Verbindung</h2>
+      <div class="muted">App-Version ${esc(((document.querySelector('script[src*="app.js"]') || {}).src || '').split('v=')[1] || '–')}</div>
       <div>Datenquelle: <b>${esc(ctx.source)}</b></div>
       ${ctx.user ? `<div style="margin-top:6px">Angemeldet als <b>${esc(ctx.user)}</b></div><div class="bar"><button data-act="logout">Abmelden</button></div>` : ''}
       ${ctx.canDiagnose ? `<h2>Billbee prüfen</h2>
