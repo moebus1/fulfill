@@ -23,14 +23,14 @@
       async listOrders() { return (await call('liste')).bestellungen || []; },
       async findOrdersByCode(code) { return (await call('scan', {code: String(code).trim()})).bestellungen || []; },
       async getDeliveryNote(o) {
-        const r = await call('lieferschein', {kunde: o.customerId, id: o.id});
+        const r = await call('lieferschein', {kunde: o.customerId, id: o.id, nr: o.no});
         return {kind: 'pdf', base64: r.pdf};
       },
-      async setStatus(o, status) { await call('status', {kunde: o.customerId, id: o.id, status}); },
+      async setStatus(o, status) { await call('status', {kunde: o.customerId, id: o.id, nr: o.no, status}); },
       async createLabel(o, {weightKg}) {
         const s = o.shipping || {};
         if (!s.providerId || !s.productId) throw new Error('Versanddienst fehlt in der Billbee-Bestellung');
-        const r = await call('label', {kunde: o.customerId, id: o.id, providerId: s.providerId, productId: s.productId, gewichtKg: weightKg});
+        const r = await call('label', {kunde: o.customerId, id: o.id, nr: o.no, providerId: s.providerId, productId: s.productId, gewichtKg: weightKg});
         return {carrier: o.carrier || r.carrier || '', tracking: r.tracking, label: {kind: 'pdf', base64: r.pdf}};
       },
       // Labels werden in Billbee nicht storniert: ungenutzte Labels kosten nichts (nur Gescanntes wird berechnet)

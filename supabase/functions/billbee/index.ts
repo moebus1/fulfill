@@ -65,6 +65,14 @@ function billbeeFor(secretName: string) {
 
 type Kunde = {id: string; billbee_secret: string; aktiv: boolean};
 
+// Bestellnummer je Billbee-ID aus den letzten Abrufen (liste, scan), damit die Prüfung vor dem Schreiben
+// meist ohne zusätzlichen Billbee-Aufruf auskommt (Limit: 6 Abrufe je Minute und Bestellung).
+const bekannt = new Map<string, {no: string; at: number}>();
+const merke = (kunde: string, m: {id: string; no: string}) => {
+  bekannt.set(kunde + ':' + m.id, {no: m.no, at: Date.now()});
+  if (bekannt.size > 5000) bekannt.delete(bekannt.keys().next().value as string);
+};
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', {headers: cors(req)});
   if (req.method !== 'POST') return json(req, {fehler: 'Nur POST'}, 405);
@@ -84,6 +92,22 @@ Deno.serve(async (req: Request) => {
     const needKunde = () => { if (!kunde) throw new BillbeeError('Unbekannter Kunde', 400); return kunde; };
     const id = body.id != null ? String(body.id).replace(/\D/g, '') : '';
     const needId = () => { if (!id) throw new BillbeeError('Bestell-ID fehlt', 400); return id; };
+    // Absicherung vor jeder schreibenden Aktion: Die Bestellung zur ID muss die erwartete Bestellnummer haben.
+    // So trifft eine falsche ID (z. B. gerundet) nie eine andere Bestellung.
+    const pruefe = async (bb: ReturnType<typeof billbeeFor>, k: Kunde) => {
+      const nr = String(body.nr ?? '').trim();
+      if (!nr) throw new BillbeeError('Bestellnummer fehlt (App bitte neu laden)', 400);
+      const c = bekannt.get(k.id + ':' + needId());
+      if (c && Date.now() - c.at < 15 * 60e3) {
+        if (c.no !== nr) throw new BillbeeError('Sicherheitsstopp: Billbee-ID ' + id + ' gehört zu Bestellung ' + c.no + ', nicht zu ' + nr + ' – nichts geändert', 409);
+        return;
+      }
+      const o = await bb.order(id);
+      if (!o) throw new BillbeeError('Bestellung ' + id + ' in Billbee nicht gefunden', 404);
+      const m = mapOrder(o, k.id);
+      if (m.id !== id || m.no !== nr) throw new BillbeeError('Sicherheitsstopp: Billbee-ID ' + id + ' gehört zu Bestellung ' + m.no + ', nicht zu ' + nr + ' – nichts geändert', 409);
+      merke(k.id, m);
+    };
 
     switch (aktion) {
       // Büro: offene und heute versendete Bestellungen aller (oder eines) Kunden
@@ -93,7 +117,7 @@ Deno.serve(async (req: Request) => {
         const out = [];
         for (const k of list) {
           const raw = await billbeeFor(k.billbee_secret).openOrders(heute.toISOString());
-          out.push(...raw.map(o => mapOrder(o, k.id)));
+          for (const o of raw) { const m = mapOrder(o, k.id); merke(k.id, m); out.push(m); }
         }
         return json(req, {bestellungen: out});
       }
@@ -104,28 +128,33 @@ Deno.serve(async (req: Request) => {
         const out = [];
         for (const k of byId.values()) {
           const o = await billbeeFor(k.billbee_secret).order(code);
-          if (o) out.push(mapOrder(o, k.id));
+          if (o) { const m = mapOrder(o, k.id); merke(k.id, m); out.push(m); }
         }
         return json(req, {bestellungen: out});
       }
       case 'lieferschein': {
-        const k = needKunde();
-        const pdf = await billbeeFor(k.billbee_secret).deliveryNote(needId());
+        const k = needKunde(), bb = billbeeFor(k.billbee_secret);
+        await pruefe(bb, k);
+        const pdf = await bb.deliveryNote(needId());
         return json(req, {pdf});
       }
       case 'status': {
         const k = needKunde();
         const stateId = STATE_FOR[String(body.status) as keyof typeof STATE_FOR];
         if (!stateId) throw new BillbeeError('Unbekannter Status', 400);
-        await billbeeFor(k.billbee_secret).setState(needId(), stateId);
+        const bb = billbeeFor(k.billbee_secret);
+        await pruefe(bb, k);
+        await bb.setState(needId(), stateId);
         return json(req, {ok: true});
       }
       case 'label': {
         const k = needKunde();
-        const providerId = Number(body.providerId), productId = Number(body.productId), weightKg = Number(body.gewichtKg);
-        if (!(providerId > 0) || !(productId > 0)) throw new BillbeeError('Versanddienst oder Versandprodukt fehlt in der Bestellung', 400);
+        const providerId = String(body.providerId ?? '').trim(), productId = String(body.productId ?? '').trim(), weightKg = Number(body.gewichtKg);
+        if (!/^[1-9]\d*$/.test(providerId) || !/^[1-9]\d*$/.test(productId)) throw new BillbeeError('Versanddienst oder Versandprodukt fehlt in der Bestellung', 400);
         if (!(weightKg > 0)) throw new BillbeeError('Gewicht fehlt', 400);
-        const r = await billbeeFor(k.billbee_secret).label(needId(), {providerId, productId, weightKg});
+        const bb = billbeeFor(k.billbee_secret);
+        await pruefe(bb, k);
+        const r = await bb.label(needId(), {providerId, productId, weightKg});
         return json(req, r);
       }
       // Für die Einrichtung: Status-IDs und Versanddienste des Accounts, Versandfelder einer Bestellung
