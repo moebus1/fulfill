@@ -17,7 +17,7 @@ Fulfillment-App der Rodacher Fruchtsäfte GmbH: Lieferscheine im Büro drucken, 
 
 | Bereich | Inhalt |
 | --- | --- |
-| Büro | Listen Neu / Im Fulfillment / Spedition offen / Heute versendet; Lieferscheindruck in Stapeln (Normal, Mit Hinweis, Palette, Klären) mit internem Trennblatt; Übergabeliste |
+| Büro | Listen Neu / Neu mit Hinweis / Im Fulfillment / Spedition offen / Heute versendet; Lieferscheine alle oder angehakt drucken, in Stapeln (Normal, Mit Hinweis, Palette, Klären) mit internem Trennblatt; Übergabeliste |
 | Scan-Platz | Lieferschein scannen → Label; Hinweise bestätigen; Mehrpaket nach Gewichtsgrenze; Steuer-Barcodes PALETTE, STORNO, ABBRUCH |
 | Protokoll | Artikel, Bestellungen, Pakete, Paletten je Zeitraum; Export als CSV |
 | Einstellungen | je Kunde: Name, Gewichtsgrenze (Standard 21 kg), Palettenkennzeichen; je Gerät: Druckmodus; Demo zurücksetzen |

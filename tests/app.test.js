@@ -38,6 +38,13 @@ test('Stapel-Reihenfolge Normal · Hinweis · Palette · Klären', () => {
   assert.deepEqual(groups.map(g => g.stack.key), ['normal', 'hinweis', 'palette', 'klaeren']);
 });
 
+test('Neu und Neu mit Hinweis: jede neue Bestellung in genau einer Liste', () => {
+  const o = (no, note, status = 'bestaetigt') => ({no, note, status});
+  const r = L.splitNew([o('1', ''), o('2', 'Grußkarte'), o('3', '  '), o('4', null), o('5', 'x', 'fulfillment'), o('6', '', 'versendet')]);
+  assert.deepEqual(r.ohne.map(x => x.no), ['1', '3', '4']);
+  assert.deepEqual(r.mit.map(x => x.no), ['2']);
+});
+
 test('Auswertung: stornierte Labels zählen nicht', () => {
   const log = [
     {at: 1, type: 'paket', orderId: 'a', tracking: 't1', carrier: 'DHL', items: 2},

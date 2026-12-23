@@ -33,7 +33,7 @@
   const saveDevice = () => { try { localStorage.setItem(DEV_KEY, JSON.stringify(device)); } catch (e) {} };
 
   // ---------- Zwischenstand ----------
-  const ctx = {demo: false, canAddDemo: false, canReset: false, source: '', user: null, login: null, device, customers: [], orders: [], log: [], cust: null, range: null, scan: null,
+  const ctx = {demo: false, canAddDemo: false, canReset: false, source: '', user: null, login: null, device, customers: [], orders: [], log: [], selected: new Set(), cust: null, range: null, scan: null,
                custOf: o => customerOf(o.customerId)};
   function customerOf(id) { return L.withDefaults(ctx.customers.find(c => c.id === id) || {id, name: id}); }
 
@@ -50,6 +50,11 @@
     if (cu.status === 'rejected') throw cu.reason;
     const customers = cu.value;
     ctx.customers = customers; ctx.orders = or.status === 'fulfilled' ? or.value.filter(o => L.inScope(o, minDate)) : []; ctx.log = lg.status === 'fulfilled' ? lg.value : [];
+    // Auswahl bleibt beim Aktualisieren erhalten; was nicht mehr „Neu“ ist, fällt heraus
+    if (or.status === 'fulfilled') {
+      const open = new Set(ctx.orders.filter(L.isNew).map(o => o.id));
+      ctx.selected.forEach(id => { if (!open.has(id)) ctx.selected.delete(id); });
+    }
     if (!customers.some(c => c.id === device.customerId)) { device.customerId = customers.length ? customers[0].id : null; saveDevice(); }
     ctx.cust = customerOf(device.customerId);
   }
@@ -88,7 +93,7 @@
     });
     ctx.scan = station.state;
   }
-  function stop() { ds = null; station = null; ctx.scan = null; ctx.customers = []; ctx.orders = []; ctx.log = []; ctx.cust = null; }
+  function stop() { ds = null; station = null; ctx.scan = null; ctx.customers = []; ctx.orders = []; ctx.log = []; ctx.cust = null; ctx.selected.clear(); }
 
   // ---------- Anmeldung (nur mit Supabase) ----------
   async function boot() {
@@ -134,14 +139,31 @@
     app.innerHTML = (ctx.loadError ? `<div class="loaderr">Fehler beim Laden – ${RS.util.esc(ctx.loadError)}</div>` : '')
                   + (v === 'scan' ? RS.views.scan(ctx) : v === 'protokoll' ? RS.views.protokoll(ctx)
                   : v === 'einstellungen' ? RS.views.einstellungen(ctx) : RS.views.buero(ctx));
+    if (v === 'buero') syncSelection();
     if (keepFocus) { const i = $('#scanin'); if (i) { i.value = typed; i.focus(); } }
   }
 
   // ---------- Aktionen im Büro ----------
+  // Neue Bestellungen des gewählten Kunden: 'neu' (ohne Notiz) oder 'hinweis' (mit Notiz)
+  function newOrders(key) {
+    const s = L.splitNew(ctx.orders.filter(o => o.customerId === ctx.cust.id));
+    return key === 'hinweis' ? s.mit : s.ohne;
+  }
+  // Häkchen, Zeilenfarbe und Zähler anpassen, ohne die Seite neu zu zeichnen
+  function syncSelection() {
+    document.querySelectorAll('table[data-list]').forEach(t => {
+      const boxes = [...t.querySelectorAll('[data-sel]')], n = boxes.filter(b => ctx.selected.has(b.dataset.sel)).length;
+      boxes.forEach(b => { b.checked = ctx.selected.has(b.dataset.sel); b.closest('tr').classList.toggle('sel', b.checked); });
+      const all = t.querySelector('[data-selall]');
+      all.checked = n === boxes.length; all.indeterminate = n > 0 && n < boxes.length;
+      const count = document.querySelector(`[data-count="${t.dataset.list}"]`);
+      count.textContent = n; count.closest('button').disabled = !n;
+    });
+  }
   // Lieferscheine in Stapeln mit internem Trennblatt; Demo als HTML-Muster, Billbee als Original-PDF
   // Eine fehlerhafte Bestellung hält den Stapel nicht auf: sie wird übersprungen, bleibt „Neu“ und wird am Ende gemeldet.
   async function printDeliveryNotes(list, withStacks) {
-    if (!list.length) return;
+    if (!list.length || document.getElementById('busy')) return;   // läuft schon ein Druck, nicht doppelt starten
     busy(`Lieferscheine werden geholt … (0 von ${list.length})`);
     const notes = new Map(), failed = [];
     let done = 0;
@@ -168,6 +190,7 @@
       }
     } finally { busy(''); }
     if (failed.length) {
+      await refreshAndRender();   // Gedrucktes verschwindet aus „Neu“, Fehlgeschlagenes bleibt markiert
       throw new Error(`${failed.length} von ${list.length} Lieferscheinen nicht gedruckt (bleiben bei „Neu“):\n`
         + failed.map(f => `• ${f.o.no || f.o.id} (Billbee-ID ${f.o.id}): ${f.msg}`).join('\n'));
     }
@@ -207,7 +230,8 @@
   async function onAction(b) {
     const id = b.dataset.id;
     switch (b.dataset.act) {
-      case 'print-new': await printDeliveryNotes(ctx.orders.filter(o => o.customerId === ctx.cust.id && L.isNew(o)), true); break;
+      case 'print-new': await printDeliveryNotes(newOrders('neu'), true); break;
+      case 'print-selected': await printDeliveryNotes(newOrders(id).filter(o => ctx.selected.has(o.id)), true); break;
       case 'print-one': { const o = ctx.orders.find(x => x.id === id && x.customerId === ctx.cust.id); if (o) await printDeliveryNotes([o], false); break; }
       case 'handover': printHandover(); return;
       case 'demo-add': await ds.addDemoOrders(3); break;
@@ -267,6 +291,11 @@
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'cust-sel') { device.customerId = t.value; saveDevice(); refreshAndRender(); return; }
+    if (t.dataset.sel) { ctx.selected[t.checked ? 'add' : 'delete'](t.dataset.sel); syncSelection(); return; }
+    if (t.dataset.selall) {
+      newOrders(t.dataset.selall).forEach(o => ctx.selected[t.checked ? 'add' : 'delete'](o.id));
+      syncSelection(); return;
+    }
     if (t.dataset.dev) { device[t.dataset.dev] = t.value; saveDevice(); render(); return; }
     const k = t.dataset.cust;
     if (!k) return;
@@ -279,7 +308,7 @@
   setInterval(() => {
     if (!ds || view() !== 'buero' || document.hidden || document.getElementById('busy')) return;
     const a = document.activeElement;
-    if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    if (a && a.type !== 'checkbox' && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
     refreshAndRender();
   }, 120000);
   // Fokus am Scan-Platz halten (Scanner tippt wie eine Tastatur)
