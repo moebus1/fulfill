@@ -57,6 +57,14 @@ input[type=text],input[type=number],input[type=date],input[type=email],input[typ
 .panel .d{font-size:17px;margin-top:10px;opacity:.95}
 .s-idle{background:var(--idle)} .s-green{background:var(--green)} .s-yellow{background:var(--yellow);color:#2b2300}
 .s-orange{background:var(--orange)} .s-blue{background:var(--blue)} .s-red{background:var(--red)}
+/* Warten: bewusst dunkel und bewegt, damit niemand reflexartig nochmal scannt */
+.s-wait{background:#3b4550;position:relative;overflow:hidden}
+.s-wait .sand{position:absolute;right:36px;top:50%;margin-top:-52px;font-size:84px;line-height:104px;animation:sand 2s ease-in-out infinite}
+.s-wait .run{position:absolute;left:0;bottom:0;height:10px;width:35%;background:#ffd54a;animation:run 1.2s linear infinite}
+@keyframes sand{0%,40%{transform:rotate(0)}60%,100%{transform:rotate(180deg)}}
+@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+.loaderr.row{margin-top:0;justify-content:space-between}
+.loaderr button{color:var(--ink)}
 #scanform{margin:16px 0}
 #scanin{width:100%;font-size:26px;padding:14px 16px;border:2px solid var(--brand);border-radius:10px}
 .cols{display:grid;grid-template-columns:1fr 1.3fr;gap:20px}

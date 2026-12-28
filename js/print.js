@@ -5,7 +5,7 @@
   const {esc, fmtDT, fmtD, fmtKg, barcodeSVG} = RS.util;
   const L = RS.logic;
 
-  // Druck über den Browser-Dialog. Später: Labels über Zebra Browser Print ohne Dialog.
+  // Druck über den Browser; ohne Druckfenster, wenn er mit --kiosk-printing gestartet wurde.
   function printHTML(html, kind) {
     document.getElementById('print-area').innerHTML = html;
     const et = String((RS.config && RS.config.etikettMm) || '103x199').toLowerCase().split('x').map(n => parseFloat(String(n).replace(',', '.')));
@@ -16,17 +16,24 @@
     if (doc.kind === 'html') return doc.html;
     throw new Error('Dieses Dokument ist ein PDF und kann nicht als HTML gedruckt werden.');
   }
+  // Fokus zurück ins Scan-Feld: bleibt er im Druckrahmen, geht der nächste Scan verloren
+  function focusScan() {
+    const i = document.getElementById('scanin'), a = document.activeElement;
+    if (i && (!a || a === document.body || a.tagName === 'IFRAME')) i.focus();
+  }
   // PDF (z. B. Original-Lieferscheine und Labels aus Billbee) über einen unsichtbaren Rahmen drucken
   function printPdf(bytes) {
     const url = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
-    const old = document.getElementById('pdf-frame');
-    if (old) old.remove();
+    // Die letzten Rahmen stehen lassen: ein schneller nächster Scan darf einen laufenden Druck nicht abbrechen
+    [...document.querySelectorAll('iframe.pdf-frame')].slice(0, -2).forEach(x => { URL.revokeObjectURL(x.src); x.remove(); });
     const f = document.createElement('iframe');
-    f.id = 'pdf-frame';
+    f.className = 'pdf-frame';
+    f.tabIndex = -1;
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
     f.onload = () => setTimeout(() => {
-      try { f.contentWindow.focus(); f.contentWindow.print(); }
+      try { f.contentWindow.print(); }
       catch (e) { console.error(e); window.open(url, '_blank'); }   // Browser druckt PDFs im Rahmen nicht → neuer Tab
+      focusScan();
     }, 300);
     f.src = url;
     document.body.appendChild(f);
@@ -53,6 +60,17 @@
       const url = URL.createObjectURL(new Blob([await pdfOf(docs, kind)], {type: 'application/pdf'}));
       if (w) w.location.href = url; else window.open(url, '_blank');
     } catch (e) { if (w) w.close(); throw e; }
+  }
+
+  // Testlabel über genau denselben Weg wie ein echtes Label
+  async function testLabel() {
+    const {PDFDocument, StandardFonts} = globalThis.PDFLib, MM = 72 / 25.4;
+    const doc = await PDFDocument.create(), page = doc.addPage([103 * MM, 199 * MM]);
+    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+    page.drawRectangle({x: 5 * MM, y: 5 * MM, width: 93 * MM, height: 189 * MM, borderWidth: 1.5});
+    [['TESTDRUCK', 30], ['RoFru Scan', 18], [new Date().toLocaleString('de-DE'), 14], ['Kein Versandlabel', 14]]
+      .forEach(([t, size], i) => page.drawText(t, {x: 12 * MM, y: (165 - i * 14) * MM, size, font}));
+    return printDocs([{kind: 'pdf', base64: await doc.saveAsBase64()}], 'label');
   }
 
   // Internes Trennblatt vor jedem Stapel – wird nicht beigelegt
@@ -95,5 +113,5 @@
       `<div class="cmd"><b>${t}</b>${barcodeSVG(code, 60)}<div>${esc(code)}</div><div style="margin-top:2mm;font-size:10pt">${d}</div></div>`).join('')}</div>`;
   }
 
-  RS.print = {printHTML, printPdf, printDocs, openDocs, docHTML, separatorHTML, handoverHTML, commandsHTML};
+  RS.print = {testLabel, focusScan, printHTML, printPdf, printDocs, openDocs, docHTML, separatorHTML, handoverHTML, commandsHTML};
 })(globalThis.RS = globalThis.RS || {});

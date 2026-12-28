@@ -90,8 +90,11 @@
     const preview = ctx.device.printMode === 'preview';
     const labels = st.labels.filter(l => l.doc.kind === 'html');
     const pdfLabels = st.labels.filter(l => l.doc.kind === 'pdf');
+    const waiting = p.cls === 'wait';
+    const d = waiting && st.again ? '<b>Schon gescannt – Label kommt gleich.</b>' : p.d;
     return `
-    <div class="panel s-${p.cls}"><div class="t">${p.t}</div><div class="s">${p.s}</div>${p.d ? `<div class="d">${p.d}</div>` : ''}</div>
+    ${st.alerts.map((a, i) => `<div class="loaderr row">${esc(a)} <button data-act="alert-ok" data-id="${i}">Verstanden</button></div>`).join('')}
+    <div class="panel s-${p.cls}" role="status">${waiting ? '<div class="sand" aria-hidden="true">⏳</div>' : ''}<div class="t">${p.t}</div><div class="s">${p.s}</div>${d ? `<div class="d">${d}</div>` : ''}${st.queued ? `<div class="d">Danach: ${st.queued} weitere${st.queued > 1 ? '' : 'r'} Scan${st.queued > 1 ? 's' : ''}</div>` : ''}${waiting ? '<div class="run"></div>' : ''}</div>
     ${armed}
     <form id="scanform" autocomplete="off"><input id="scanin" type="text" placeholder="${st.busy ? 'Bitte warten …' : 'Lieferschein scannen …'}" autocomplete="off"></form>
     <div class="cols">
@@ -149,6 +152,10 @@
     return rows;
   }
 
+  // Eigenes Browser-Profil (--user-data-dir): Läuft schon ein normales Fenster, ignoriert der Browser
+  // --kiosk-printing sonst. --use-system-default-printer: Standarddrucker statt zuletzt benutztem Drucker.
+  const KIOSK = 'cmd /c start "" chrome --kiosk-printing --use-system-default-printer --no-first-run --user-data-dir="%LOCALAPPDATA%\\RoFruScan" "https://moebus1.github.io/fulfill/#scan"';
+
   // Einstellungen: je Kunde (später in Supabase) und je Gerät (bleibt im Browser)
   function einstellungen(ctx) {
     const c = ctx.cust, d = ctx.device;
@@ -166,7 +173,15 @@
         <option value="dialog" ${d.printMode === 'dialog' ? 'selected' : ''}>Nach jedem Scan automatisch drucken</option>
         <option value="preview" ${d.printMode === 'preview' ? 'selected' : ''}>Nicht automatisch drucken (nur anzeigen)</option>
       </select>
-      <div class="hint">Ohne Druckfenster: Browser über die Verknüpfung mit <code>--kiosk-printing</code> starten, Zebra als Standarddrucker.</div>
+      <div class="bar"><button data-act="test-label">Testlabel drucken</button></div>
+      <div class="hint">Richtig eingerichtet ist es, wenn das Testlabel <b>ohne Druckfenster</b> aus dem Zebra kommt. Erscheint ein Druckfenster, wurde der Browser nicht über diese Verknüpfung gestartet:</div>
+      <ol class="hint">
+        <li>In Windows den Zebra als Standarddrucker festlegen und „Windows verwaltet Standarddrucker“ ausschalten.</li>
+        <li>Rechtsklick auf den Desktop → Neu → Verknüpfung. Diese Zeile einfügen und „RoFru Scan“ nennen:
+          <textarea id="kiosk-cmd" readonly rows="4" style="width:100%;margin:6px 0">${esc(KIOSK)}</textarea>
+          <button class="small" data-act="copy-kiosk">Zeile kopieren</button> (Für Edge <code>chrome</code> durch <code>msedge</code> ersetzen.)</li>
+        <li>Am Scan-Platz die App immer über diese Verknüpfung öffnen. Beim ersten Mal neu anmelden.</li>
+      </ol>
       <h2>Steuer-Barcodes</h2>
       <div class="hint">A4-Blatt mit PALETTE, STORNO und ABBRUCH für den Scan-Platz. In einem normal gestarteten Browser drucken (nicht über die Kiosk-Verknüpfung, sonst landet es auf dem Zebra).</div>
       <div class="bar"><button data-act="print-cmds">Steuer-Barcodes drucken</button></div>
