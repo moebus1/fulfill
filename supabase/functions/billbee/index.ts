@@ -10,7 +10,7 @@
 //   ALLOWED_ORIGINS                       optional, kommagetrennt; Standard: GitHub Pages + localhost
 
 import {createClient} from 'npm:@supabase/supabase-js@2';
-import {createBillbeeClient, mapOrder, mapReportOrder, STATE_FOR, BillbeeError} from './billbee.js';
+import {createBillbeeClient, mapOrder, mapReportOrder, shopName, shopOverview, STATE_FOR, BillbeeError} from './billbee.js';
 
 const DEFAULT_ORIGINS = ['https://moebus1.github.io', 'http://localhost:8000', 'http://127.0.0.1:8000'];
 const origins = (Deno.env.get('ALLOWED_ORIGINS') || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -164,6 +164,15 @@ Deno.serve(async (req: Request) => {
         const r = await billbeeFor(k.billbee_secret).modifiedOrders(seit.toISOString(), seite);
         return json(req, {bestellungen: r.orders.map((o: unknown) => mapReportOrder(o, k.id)), seiten: r.seiten, gesamt: r.gesamt});
       }
+      // Shop-Prüfung: Anzahl Bestellungen je Shop und Status (nur lesend, nur Zahlen)
+      case 'shops': {
+        const k = needKunde(), bb = billbeeFor(k.billbee_secret);
+        const seit = new Date(String(body.seit || ''));
+        if (isNaN(seit.getTime())) throw new BillbeeError('Datum fehlt', 400);
+        const {orders, vollstaendig} = await bb.ordersSince(seit.toISOString());
+        const states = await bb.call('GET', '/enums/orderstates').catch(() => null);   // nur für Namen, darf fehlen
+        return json(req, {zeilen: shopOverview(orders, states), vollstaendig});
+      }
       // Für die Einrichtung: Status-IDs und Versanddienste des Accounts, Versandfelder einer Bestellung
       case 'diagnose': {
         const k = needKunde(), bb = billbeeFor(k.billbee_secret);
@@ -195,7 +204,7 @@ Deno.serve(async (req: Request) => {
         let bestellung = null;
         if (id) {
           const o = await bb.order(id);
-          if (o) { const m = mapOrder(o, k.id); bestellung = {id: m.id, no: m.no, status: m.status, billbeeState: m.billbeeState, shipping: m.shipping, weightKg: m.weightKg}; }
+          if (o) { const m = mapOrder(o, k.id); bestellung = {id: m.id, no: m.no, shop: shopName(o), bestelldatum: o.OrderDate || null, status: m.status, billbeeState: m.billbeeState, shipping: m.shipping, weightKg: m.weightKg}; }
         }
         return json(req, {zugang, listenTest, status, versand, bestellung});
       }

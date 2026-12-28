@@ -137,6 +137,26 @@ test('Auswertung: Seite aus Billbee ohne Adresse, mit Versanddatum und Sendungsa
   assert.ok(!JSON.stringify(o).includes('Musterfrau') && !('rcpt' in o));
 });
 
+test('Shop-Prüfung: alle Shops und Status seit Stichtag, gezählt ohne Endkundendaten', async () => {
+  const {createBillbeeClient, shopOverview} = await bb();
+  const b2b = {BillbeeShopId: 1, BillbeeShopName: 'B2B'}, ev = {BillbeeShopId: 2, BillbeeShopName: 'Endverbraucher'};
+  const f = fakeFetch([
+    {status: 200, body: {Data: [{...ORDER, State: 2, Seller: b2b}, {...ORDER, Seller: ev}], Paging: {TotalPages: 2}}},
+    {status: 200, body: {Data: [{...ORDER, Seller: ev}, {...ORDER, State: 14}], Paging: {TotalPages: 2}}},
+    {status: 200, body: {Data: [], Paging: {TotalPages: 3}}}
+  ]);
+  const c = createBillbeeClient({apiKey: 'K', user: 'u', password: 'p', fetch: f.fn, sleep: async () => {}});
+  const r = await c.ordersSince('2026-12-14T23:00:00.000Z');
+  const q = new URL(f.calls[1].url).searchParams;
+  assert.deepEqual([q.get('minOrderDate'), q.get('page'), q.has('shopId'), q.has('orderStateId')], ['2026-12-14T23:00:00Z', '2', false, false]);
+  assert.equal(r.vollstaendig, true);
+  const z = shopOverview(r.orders, [{Id: 14, Name: 'Angeboten'}]);
+  assert.deepEqual(z.map(x => [x.shop, x.status, x.anzahl, x.inApp]), [
+    ['B2B', 'Bestätigt', 1, 'ja'], ['Endverbraucher', 'Bezahlt', 2, 'nein'], ['Ohne Shop (z. B. von Hand angelegt)', 'Angeboten', 1, 'nein']]);
+  assert.ok(!JSON.stringify(z).includes('Musterfrau'));
+  assert.equal((await c.ordersSince('2026-12-14T23:00:00.000Z', 1)).vollstaendig, false);
+});
+
 test('Billbee-Client: Fehlermeldung nennt Endpunkt und Billbee-Text', async () => {
   const {createBillbeeClient, errorDetail} = await bb();
   const f = fakeFetch([{status: 400, body: {Message: 'The request is invalid.', ModelState: {pageSize: ['zu groß']}}}]);

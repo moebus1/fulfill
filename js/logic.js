@@ -123,7 +123,8 @@
     const appAt = o.shippedAt || (active.length ? Math.min(...active.map(s => s.at)) : null);
     let at = appAt;
     if (!appAt) {
-      if (isNew(o) || o.status === 'bezahlt' || o.status === 'fulfillment' || o.status === 'storniert') return null;
+      // „Bestätigt“/„Bezahlt“ mit Versanddatum zählt: z. B. Zahlung erst nach dem Versand eingegangen
+      if (o.status === 'fulfillment' || o.status === 'storniert') return null;
       if (!o.bbShippedAt && o.status !== 'versendet') return null;
       at = o.bbShippedAt || null;
     }

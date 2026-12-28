@@ -226,6 +226,10 @@
       <div class="muted">App-Version ${esc(((document.querySelector('script[src*="app.js"]') || {}).src || '').split('v=')[1] || '–')}</div>
       <div>Datenquelle: <b>${esc(ctx.source)}</b></div>
       ${ctx.user ? `<div style="margin-top:6px">Angemeldet als <b>${esc(ctx.user)}</b></div><div class="bar"><button data-act="logout">Abmelden</button></div>` : ''}
+      ${ctx.canCheckShops ? `<h2>Shops prüfen</h2>
+      <div class="hint">Zählt die Billbee-Bestellungen je Shop und Status und zeigt, welche davon in die App kommen. Ändert nichts.</div>
+      <div class="bar"><button data-act="check-shops">Shops prüfen</button></div>
+      <div id="shops-out"></div>` : ''}
       ${ctx.canDiagnose ? `<h2>Billbee prüfen</h2>
       <div class="hint">Zeigt Status-IDs und Versanddienste des Billbee-Accounts und – mit Billbee-ID – Versanddienst, Produkt und Gewicht einer Bestellung. Ändert nichts.</div>
       <div class="row"><input type="text" id="diag-id" placeholder="Billbee-ID (optional)" size="18"> <button data-act="diagnose">Prüfen</button></div>
@@ -234,6 +238,17 @@
       <div class="hint">Demo-Version: Alle Daten sind erfunden und liegen nur in diesem Browser. Es besteht keine Verbindung zu Billbee, Labels sind ungültige Muster.</div>` : ''}
       ${ctx.demo && !ctx.canReset ? '<div class="hint">Bestellungen sind noch erfunden (Demo), bis Billbee angebunden ist. Labels sind ungültige Muster.</div>' : ''}
     </div>`;
+  }
+
+  // Ergebnis der Shop-Prüfung: je Shop und Status die Anzahl und ob die App sie übernimmt
+  function shops(r, seit) {
+    const IN_APP = {ja: '<span class="chip green">Ja</span>', heute: '<span class="chip green">Nur heute versendete</span>', nein: '<span class="chip red">Nein</span>'};
+    const rows = r.zeilen || [];
+    return `<div class="hint">Bestellungen ab ${fmtD(seit)}. Fehlt ein Shop ganz, liefert Billbee von ihm keine Bestellungen an die App.</div>
+      ${r.vollstaendig === false ? '<div class="loaderr">Sehr viele Bestellungen – es wurde nur ein Teil gezählt.</div>' : ''}
+      ${rows.length ? `<table><thead><tr><th>Shop</th><th>Status in Billbee</th><th>Anzahl</th><th>In der App</th></tr></thead><tbody>${
+        rows.map(z => `<tr><td>${esc(z.shop)}</td><td>${esc(z.status)}</td><td>${z.anzahl}</td><td>${IN_APP[z.inApp] || IN_APP.nein}</td></tr>`).join('')
+      }</tbody></table>` : '<div class="empty">Keine Bestellungen gefunden.</div>'}`;
   }
 
   // Anmeldung (nur mit Supabase)
@@ -248,5 +263,5 @@
     </form>`;
   }
 
-  RS.views = {buero, scan, protokoll, auswertung, einstellungen, login, csvRows, reportCsvRows};
+  RS.views = {buero, scan, protokoll, auswertung, einstellungen, shops, login, csvRows, reportCsvRows};
 })(globalThis.RS = globalThis.RS || {});

@@ -40,6 +40,9 @@
       // Labels werden in Billbee nicht storniert: ungenutzte Labels kosten nichts (nur Gescanntes wird berechnet)
       async cancelLabel() {},
 
+      // Einstellungen → „Shops prüfen“: Anzahl Bestellungen je Shop und Status seit Datum (ms)
+      checkShops: (kunde, seit) => call('shops', {kunde, seit: new Date(seit).toISOString()}),
+
       // Für die Einrichtung (Browser-Konsole): RS.app.diagnose('seses', 'Billbee-ID')
       diagnose: (kunde, id) => call('diagnose', {kunde, id})
     };

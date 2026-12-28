@@ -233,10 +233,12 @@ test('Auswertung: Storno, Zusatzlabel aus Billbee, Palette, nicht Versendetes, o
     repOrder('offen', {status: 'fulfillment', bbShippedAt: D1}),
     repOrder('weg', {status: 'storniert', bbShippedAt: D1}),
     repOrder('fertig', {status: 'andere', bbShippedAt: D1, bbLabels: 1}),                        // z. B. „Abgeschlossen“
+    repOrder('neu', {status: 'bestaetigt'}),
+    repOrder('spaetbezahlt', {status: 'bezahlt', bbShippedAt: D1, bbLabels: 1}),
     repOrder('ohne', {})
   ];
   const r = L.report(orders, D1, D2, {});
-  assert.deepEqual(r.list.map(x => [x.o.no, x.packages, x.palette]), [['storno', 1, false], ['extra', 2, false], ['pal', 0, true], ['fertig', 1, false]]);
+  assert.deepEqual(r.list.map(x => [x.o.no, x.packages, x.palette]), [['storno', 1, false], ['extra', 2, false], ['pal', 0, true], ['fertig', 1, false], ['spaetbezahlt', 1, false]]);
   assert.deepEqual(r.undated.map(o => o.no), ['ohne']);
   assert.equal(L.report(orders, D1, D2, {}, true).orders, 3);
 });
