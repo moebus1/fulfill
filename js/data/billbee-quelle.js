@@ -36,6 +36,10 @@
       // Labels werden in Billbee nicht storniert: ungenutzte Labels kosten nichts (nur Gescanntes wird berechnet)
       async cancelLabel() {},
 
+      // Edge Function wach halten, damit der nächste Scan nicht auf ihren Start wartet.
+      // Kein Billbee-Aufruf: Codes, die keine Zahl sind, beantwortet die Function sofort mit „nichts gefunden“.
+      async warmUp() { await call('scan', {code: 'wach'}); },
+
       // Für die Einrichtung (Browser-Konsole): RS.app.diagnose('seses', 'Billbee-ID')
       diagnose: (kunde, id) => call('diagnose', {kunde, id})
     };

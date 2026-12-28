@@ -42,16 +42,20 @@
 
   async function refresh() {
     if (!ds) return;
+    // Der Scan-Platz braucht keine Listen (die langsame Bestellliste aus Billbee würde nur bremsen)
+    const nurKunden = view() === 'scan' && !ctx.demo;
     // Einzeln laden: schlägt z. B. die Bestellliste fehl, bleiben Einstellungen und Protokoll erreichbar
-    const [cu, or, lg] = await Promise.allSettled([ds.getCustomers(), ds.listOrders(), ds.listLog(ctx.range.from, ctx.range.to + 864e5)]);
-    const errs = [[cu, 'Kunden'], [or, 'Bestellungen'], [lg, 'Protokoll']].filter(([r]) => r.status === 'rejected')
+    const [cu, or, lg] = await Promise.allSettled(nurKunden ? [ds.getCustomers()]
+      : [ds.getCustomers(), ds.listOrders(), ds.listLog(ctx.range.from, ctx.range.to + 864e5)]);
+    const errs = [[cu, 'Kunden'], [or, 'Bestellungen'], [lg, 'Protokoll']].filter(([r]) => r && r.status === 'rejected')
       .map(([r, what]) => what + ': ' + ((r.reason && r.reason.message) || r.reason));
     ctx.loadError = errs.length ? errs.join(' · ') : '';
     if (cu.status === 'rejected') throw cu.reason;
     const customers = cu.value;
-    ctx.customers = customers; ctx.orders = or.status === 'fulfilled' ? or.value.filter(o => L.inScope(o, minDate)) : []; ctx.log = lg.status === 'fulfilled' ? lg.value : [];
+    ctx.customers = customers;
+    if (!nurKunden) { ctx.orders = or.status === 'fulfilled' ? or.value.filter(o => L.inScope(o, minDate)) : []; ctx.log = lg.status === 'fulfilled' ? lg.value : []; }
     // Auswahl bleibt beim Aktualisieren erhalten; was nicht mehr „Neu“ ist, fällt heraus
-    if (or.status === 'fulfilled') {
+    if (or && or.status === 'fulfilled') {
       const open = new Set(ctx.orders.filter(L.isNew).map(o => o.id));
       ctx.selected.forEach(id => { if (!open.has(id)) ctx.selected.delete(id); });
     }
@@ -88,8 +92,9 @@
     station = RS.scan.createScanStation({
       ds, beep, minDate,
       customerOf,
-      onChange: () => { refreshAndRender(); },
-      printLabels: docs => { if (device.printMode === 'dialog' && docs.length) RS.print.printDocs(docs, 'label').catch(showError); }
+      // Sofort zeichnen, nicht erst nach dem Neuladen; nur die Demo zeigt am Scan-Platz auch Bestellungen
+      onChange: () => { if (view() === 'scan') render(); if (ctx.demo && !station.state.busy) refreshAndRender(); },
+      printLabels: docs => { if (device.printMode === 'dialog' && docs.length) RS.print.printDocs(docs, 'label').catch(e => { console.error(e); station.alert('Label wurde nicht gedruckt: ' + (e && e.message || e) + ' – unten „Labels drucken“ klicken.'); }); }
     });
     ctx.scan = station.state;
   }
@@ -108,7 +113,7 @@
     });
     const {data} = await client.auth.getSession();
     if (data && data.session) { user = data.session.user; ctx.user = user.email; startWith(createDataSource()); }
-    refreshAndRender();
+    refreshAndRender(); warmUp();
   }
   async function login(email, password) {
     ctx.login = {email, error: '', busy: true}; render();
@@ -116,7 +121,7 @@
     if (error) { ctx.login = {email, error: 'Anmeldung fehlgeschlagen. E-Mail und Passwort prüfen.', busy: false}; return render(); }
     user = data.user; ctx.user = user.email; ctx.login = null;
     startWith(createDataSource());
-    refreshAndRender();
+    refreshAndRender(); warmUp();
   }
 
   // ---------- Anzeige ----------
@@ -245,6 +250,13 @@
         if (station.state.labels.length) await RS.print.openDocs(station.state.labels.map(l => l.doc), 'label', w);
         return;
       }
+      case 'alert-ok': station.state.alerts.splice(Number(id), 1); render(); return;
+      case 'test-label': await RS.print.testLabel(); return;
+      case 'copy-kiosk': {
+        const t = $('#kiosk-cmd'); t.select();
+        try { await navigator.clipboard.writeText(t.value); } catch (e) { document.execCommand('copy'); }
+        b.textContent = 'Kopiert'; return;
+      }
       case 'print-cmds': RS.print.printHTML(RS.print.commandsHTML(), 'a4'); return;
       case 'range': {
         const f = $('#r-from').value, t = $('#r-to').value;
@@ -268,7 +280,17 @@
     await refreshAndRender();
   }
 
-  window.addEventListener('hashchange', refreshAndRender);
+  window.addEventListener('hashchange', () => {
+    // Scan-Platz und Einstellungen sofort zeigen; Listen erst, wenn sie frisch sind (nichts Veraltetes drucken)
+    if (ds && ctx.cust) {
+      if (view() === 'scan' || view() === 'einstellungen') render();
+      else {
+        document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.v === view()));
+        $('#app').innerHTML = '<div class="empty">Wird geladen …</div>';
+      }
+    }
+    refreshAndRender(); warmUp();
+  });
   document.addEventListener('submit', e => {
     if (e.target.id === 'loginform') {
       e.preventDefault();
@@ -311,10 +333,14 @@
     if (a && a.type !== 'checkbox' && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
     refreshAndRender();
   }, 120000);
-  // Fokus am Scan-Platz halten (Scanner tippt wie eine Tastatur)
+  // Scan-Platz: Verbindung jede Minute wach halten und Kundeneinstellungen auffrischen
+  function warmUp() { if (ds && ds.warmUp && view() === 'scan') ds.warmUp().catch(e => console.warn(e)); }
   setInterval(() => {
-    if (view() === 'scan' && document.activeElement === document.body) { const i = $('#scanin'); if (i) i.focus(); }
-  }, 1000);
+    if (!ds || ctx.demo || view() !== 'scan' || document.hidden || station.state.busy) return;
+    warmUp(); refreshAndRender();
+  }, 60000);
+  // Fokus am Scan-Platz halten (Scanner tippt wie eine Tastatur)
+  setInterval(() => { if (view() === 'scan') RS.print.focusScan(); }, 500);
 
   boot().catch(showError);
 })(globalThis.RS = globalThis.RS || {});

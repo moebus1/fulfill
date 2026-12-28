@@ -87,6 +87,10 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 - Blau: Palette – kein Label, Bestellung in „Spedition offen“.
 - Rot: unbekannt, storniert, Gewicht fehlt, Fehler.
 - Gleicher Code innerhalb 1,5 s = versehentlicher Doppelscan → ignorieren.
+- Dunkelgrau mit Sanduhr „Bitte warten“ sofort nach dem Scan. Derselbe Lieferschein wird ignoriert, solange er in Arbeit ist; andere kommen in die Warteschlange (28.12.2026).
+- Tempo: Das Label wird gedruckt, sobald es da ist; Protokoll und Status „Versendet“ laufen danach im Hintergrund (Wiederholung bei Fehler, sonst roter Hinweis). Am Scan-Platz keine Bestellliste laden. „Letzte Scans“ zeigt die Dauer vom Scan bis zum Druck.
+- Sind nach einem Abbruch schon Labels da, erzeugt ein erneuter Scan nur die fehlenden bzw. holt den Status nach.
+- Start am Scan-Platz über die Verknüpfung aus Einstellungen → Dieses Gerät (eigenes Browser-Profil, sonst ignoriert ein schon laufender Browser `--kiosk-printing`).
 - Steuer-Barcodes (Code 128) am Tisch: `CMD-PALETTE` (zuerst PALETTE, dann Lieferschein scannen), `CMD-STORNO` (dann Lieferschein: letztes Label stornieren), `CMD-ABBRUCH`.
 
 **Palette / Spedition**
