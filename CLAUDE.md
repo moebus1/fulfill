@@ -58,7 +58,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 ## Fachliche Entscheidungen (verbindlich)
 
 **Welche Bestellungen**
-- Als „Neu“ gelten nur Billbee-Bestellungen mit Status **Bestätigt**. „Bezahlt“ und alle anderen Status ignorieren (Entscheidung Gabriel, 18.12.2026; vorher Bestätigt oder Bezahlt).
+- Als „Neu“ gelten nur Billbee-Bestellungen mit Status **Bestätigt** oder **Bezahlt**, aus **allen Shops** des Accounts. Alle anderen Status ignorieren (Entscheidung Gabriel, 28.12.2026, bis auf Widerruf; vom 18. bis 28.12.2026 nur Bestätigt).
 - Stichtag: nur Bestellungen ab **15.12.2026** (Bestelldatum; `bestellungenAb` in `js/config.js`). Ältere zeigt die App nicht, am Scan-Platz rot „Alte Bestellung“ (Entscheidung Gabriel, 18.12.2026).
 - Beim Scan immer den aktuellen Billbee-Status prüfen; storniert → rot, nicht versenden.
 
@@ -151,7 +151,6 @@ Billbee-API allgemein: Basis-URL `https://app.billbee.io/api/v1`, Header `X-Bill
 
 ## Noch offen
 
-- **Shops (28.12.2026):** Ziel von Gabriel: Bestellungen aus **allen** Billbee-Shops des Kunden kommen in die App. Der Abruf filtert nicht nach Shop, trotzdem fehlt bei SESES der Endverbrauchershop. Einstellungen → „Shops prüfen“ zeigt je Shop und Status, was die App übernimmt. Verdacht: Status „Bezahlt“ (wird seit 18.12.2026 ignoriert) – Gabriel entscheidet nach der Prüfung.
 - **Mehrpaket-Labels:** SESES erzeugt bei schweren Bestellungen heute schon automatisch Mehrpaket-Labels (Billbee/Versanddienst). Die App teilt selbst nach Gewichtsgrenze auf. **Vor dem ersten Label-Test abstimmen**, damit keine Labels doppelt entstehen.
 - Versanddienst/-produkt: an einer echten SESES-Bestellung prüfen, ob `ShippingProviderId` / `ShippingProviderProductId` gesetzt sind (Aktion `diagnose` der Edge Function).
 
