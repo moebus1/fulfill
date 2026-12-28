@@ -83,7 +83,7 @@
   function startWith(dataSource) {
     ds = dataSource;
     Object.assign(ctx, {demo: !!ds.demo, canAddDemo: typeof ds.addDemoOrders === 'function',
-                        canReset: typeof ds.reset === 'function', canDiagnose: typeof ds.diagnose === 'function',
+                        canReset: typeof ds.reset === 'function', canDiagnose: typeof ds.diagnose === 'function', canCheckShops: typeof ds.checkShops === 'function',
                         source: ds.label || ''});
     station = RS.scan.createScanStation({
       ds, beep, minDate,
@@ -256,6 +256,14 @@
         if (!ds.reset || !confirm('Alle Demo-Daten und das Protokoll zurücksetzen?')) return;
         await ds.reset(); station.reset(); break;
       case 'logout': await client.auth.signOut(); return;
+      case 'check-shops': {
+        const out = $('#shops-out'), seit = minDate || Date.now() - 14 * 864e5;
+        b.disabled = true; out.innerHTML = '<div class="hint">Bitte warten …</div>';
+        try { out.innerHTML = RS.views.shops(await ds.checkShops(ctx.cust.id, seit), seit); }
+        catch (e) { out.innerHTML = `<div class="loaderr">Fehler: ${RS.util.esc(e && e.message || e)}</div>`; }
+        b.disabled = false;
+        return;
+      }
       case 'diagnose': {
         const out = $('#diag-out');
         out.style.display = ''; out.textContent = 'Bitte warten …';

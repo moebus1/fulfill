@@ -22,7 +22,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 | `js/data/billbee-demo.js` | Demo-Bestellquelle (erfundene Bestellungen) |
 | `js/data/billbee-quelle.js` | Bestellquelle Billbee: ruft die Edge Function `billbee` auf (`bestellquelle: 'billbee'` in `js/config.js`) |
 | `js/pdf.js` | Original-PDFs aus Billbee mit internen Trennblättern zu einem Druckauftrag zusammenfügen (pdf-lib) |
-| `supabase/functions/billbee/` | Edge Function: `index.ts` (Aktionen liste, scan, lieferschein, status, label, diagnose), `billbee.js` (Billbee-API, Umrechnung, Bremse/429) |
+| `supabase/functions/billbee/` | Edge Function: `index.ts` (Aktionen liste, scan, lieferschein, status, label, shops, diagnose), `billbee.js` (Billbee-API, Umrechnung, Bremse/429) |
 | `.github/workflows/` | Tests bei jedem PR; Edge Function automatisch bereitstellen bei Änderung auf `main` |
 | `js/config.js` | Supabase-URL und Publishable Key (öffentlich); leer = reine Demo |
 | `js/vendor/` | supabase-js 2.120.0, pdf-lib 1.17.1 (fest eingebunden, MIT-Lizenz) |
@@ -151,6 +151,7 @@ Billbee-API allgemein: Basis-URL `https://app.billbee.io/api/v1`, Header `X-Bill
 
 ## Noch offen
 
+- **Shops (28.12.2026):** Ziel von Gabriel: Bestellungen aus **allen** Billbee-Shops des Kunden kommen in die App. Der Abruf filtert nicht nach Shop, trotzdem fehlt bei SESES der Endverbrauchershop. Einstellungen → „Shops prüfen“ zeigt je Shop und Status, was die App übernimmt. Verdacht: Status „Bezahlt“ (wird seit 18.12.2026 ignoriert) – Gabriel entscheidet nach der Prüfung.
 - **Mehrpaket-Labels:** SESES erzeugt bei schweren Bestellungen heute schon automatisch Mehrpaket-Labels (Billbee/Versanddienst). Die App teilt selbst nach Gewichtsgrenze auf. **Vor dem ersten Label-Test abstimmen**, damit keine Labels doppelt entstehen.
 - Versanddienst/-produkt: an einer echten SESES-Bestellung prüfen, ob `ShippingProviderId` / `ShippingProviderProductId` gesetzt sind (Aktion `diagnose` der Edge Function).
 

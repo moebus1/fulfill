@@ -183,6 +183,9 @@
         }
       },
 
+      // Shop-Prüfung: Bestellungen je Shop und Status (nur Billbee)
+      checkShops: quelle.checkShops ? (kunde, seit) => quelle.checkShops(kunde, seit) : undefined,
+
       // Einrichtung: Status-IDs, Versanddienste, Versandfelder einer Bestellung (nur Billbee)
       diagnose: quelle.diagnose ? (kunde, id) => quelle.diagnose(kunde, id) : undefined,
 
