@@ -1,7 +1,7 @@
 // RoFru Scan – Billbee-Anbindung für die Edge Function „billbee“.
 // Reines JavaScript (ES-Modul) ohne Deno-Abhängigkeiten, damit es auch mit Node getestet werden kann.
 // Endpunkte laut Billbee-API (Swagger), vor Änderungen in der aktuellen Doku prüfen:
-//   GET  /orders                          Liste (orderStateId[], modifiedAtMin, page, pageSize ≤ 250)
+//   GET  /orders                          Liste (orderStateId[], modifiedAtMin, minOrderDate, page, pageSize ≤ 250); ohne shopId = alle Shops
 //   GET  /orders/{id}                     eine Bestellung (6 je Minute und Bestellung)
 //   PUT  /orders/{id}/orderstate          {NewStateId}
 //   POST /orders/CreateDeliveryNote/{id}?includePdf=true   (1 je 5 Minuten und Bestellung)
@@ -67,6 +67,25 @@ export function mapOrder(o, customerId) {
     rcpt: {name, street: [a.Street, a.HouseNumber].filter(Boolean).join(' '), zip: a.Zip || '', city: a.City || ''},
     shippedToday: o.State === STATE.VERSENDET && o.ShippedAt ? Date.parse(o.ShippedAt) : null
   };
+}
+
+// ---------- Shop-Prüfung: welche Bestellungen je Shop und Status kommen in die App? ----------
+export const shopName = o => (o.Seller && o.Seller.BillbeeShopName) || (o.Seller && o.Seller.BillbeeShopId ? 'Shop ' + o.Seller.BillbeeShopId : 'Ohne Shop (z. B. von Hand angelegt)');
+const STATE_NAMES = {2: 'Bestätigt', 3: 'Bezahlt', 4: 'Versendet', 6: 'Gelöscht', 8: 'Storniert', 16: 'Im Fulfillment'};
+const LISTED = {[STATE.BESTAETIGT]: 'ja', [STATE.IM_FULFILLMENT]: 'ja', [STATE.VERSENDET]: 'heute'};
+/* orders: Billbee-Bestellungen, enumStates: Antwort von /enums/orderstates (optional, für Namen seltener Status)
+   → [{shop, status, statusId, anzahl, inApp: 'ja' | 'heute' | 'nein'}], nur Zahlen, keine Endkundendaten */
+export function shopOverview(orders, enumStates) {
+  const names = {};
+  if (Array.isArray(enumStates)) enumStates.forEach(s => { if (s && s.Id != null && s.Name) names[s.Id] = String(s.Name).replace(/_/g, ' '); });
+  const rows = new Map();
+  for (const o of orders) {
+    const key = ((o.Seller && o.Seller.BillbeeShopId) || '') + '|' + shopName(o) + '|' + o.State;
+    if (!rows.has(key)) rows.set(key, {shop: shopName(o), statusId: o.State, status: STATE_NAMES[o.State] || names[o.State] || 'Status ' + o.State,
+                                       anzahl: 0, inApp: LISTED[o.State] || 'nein'});
+    rows.get(key).anzahl++;
+  }
+  return [...rows.values()].sort((a, b) => a.shop.localeCompare(b.shop, 'de') || a.statusId - b.statusId);
 }
 
 // ---------- Große IDs verlustfrei ----------
@@ -177,6 +196,17 @@ export function createBillbeeClient(opts) {
       await page([STATE.BESTAETIGT, STATE.IM_FULFILLMENT].map(s => 'orderStateId=' + s).join('&'));
       await page('orderStateId=' + STATE.VERSENDET + '&modifiedAtMin=' + encodeURIComponent(String(sinceIso).replace(/\.\d+Z$/, 'Z')));
       return out;
+    },
+    // Alle Bestellungen ab einem Bestelldatum, jeder Shop und jeder Status (nur für die Shop-Prüfung)
+    async ordersSince(sinceIso, maxPages = 20) {
+      const orders = [];
+      for (let p = 1; ; p++) {
+        const r = await call('GET', '/orders?minOrderDate=' + encodeURIComponent(String(sinceIso).replace(/\.\d+Z$/, 'Z')) + '&pageSize=250&page=' + p);
+        orders.push(...((r && r.Data) || []));
+        const total = (r && r.Paging && r.Paging.TotalPages) || 1;
+        if (p >= total) return {orders, vollstaendig: true};
+        if (p >= maxPages) return {orders, vollstaendig: false};
+      }
     },
     async order(id) {
       try { const r = await call('GET', '/orders/' + encodeURIComponent(id)); return r && r.Data; }
