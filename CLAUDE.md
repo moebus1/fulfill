@@ -58,7 +58,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 ## Fachliche Entscheidungen (verbindlich)
 
 **Welche Bestellungen**
-- Als „Neu“ gelten nur Billbee-Bestellungen mit Status **Bestätigt**. „Bezahlt“ und alle anderen Status ignorieren (Entscheidung Gabriel, 18.12.2026; vorher Bestätigt oder Bezahlt).
+- Als „Neu“ gelten nur Billbee-Bestellungen mit Status **Bestätigt** oder **Bezahlt**, aus **allen Shops** des Accounts. Alle anderen Status ignorieren (Entscheidung Gabriel, 28.12.2026, bis auf Widerruf; vom 18. bis 28.12.2026 nur Bestätigt).
 - Stichtag: nur Bestellungen ab **15.12.2026** (Bestelldatum; `bestellungenAb` in `js/config.js`). Ältere zeigt die App nicht, am Scan-Platz rot „Alte Bestellung“ (Entscheidung Gabriel, 18.12.2026).
 - Beim Scan immer den aktuellen Billbee-Status prüfen; storniert → rot, nicht versenden.
 
@@ -87,6 +87,10 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 - Blau: Palette – kein Label, Bestellung in „Spedition offen“.
 - Rot: unbekannt, storniert, Gewicht fehlt, Fehler.
 - Gleicher Code innerhalb 1,5 s = versehentlicher Doppelscan → ignorieren.
+- Dunkelgrau mit Sanduhr „Bitte warten“ sofort nach dem Scan. Derselbe Lieferschein wird ignoriert, solange er in Arbeit ist; andere kommen in die Warteschlange (28.12.2026).
+- Tempo: Das Label wird gedruckt, sobald es da ist; Protokoll und Status „Versendet“ laufen danach im Hintergrund (Wiederholung bei Fehler, sonst roter Hinweis). Am Scan-Platz keine Bestellliste laden. „Letzte Scans“ zeigt die Dauer vom Scan bis zum Druck.
+- Sind nach einem Abbruch schon Labels da, erzeugt ein erneuter Scan nur die fehlenden bzw. holt den Status nach.
+- Start am Scan-Platz über die Verknüpfung aus Einstellungen → Dieses Gerät (eigenes Browser-Profil, sonst ignoriert ein schon laufender Browser `--kiosk-printing`).
 - Steuer-Barcodes (Code 128) am Tisch: `CMD-PALETTE` (zuerst PALETTE, dann Lieferschein scannen), `CMD-STORNO` (dann Lieferschein: letztes Label stornieren), `CMD-ABBRUCH`.
 
 **Palette / Spedition**
@@ -153,7 +157,6 @@ Billbee-API allgemein: Basis-URL `https://app.billbee.io/api/v1`, Header `X-Bill
 
 ## Noch offen
 
-- **Shops (28.12.2026):** Ziel von Gabriel: Bestellungen aus **allen** Billbee-Shops des Kunden kommen in die App. Der Abruf filtert nicht nach Shop, trotzdem fehlt bei SESES der Endverbrauchershop. Einstellungen → „Shops prüfen“ zeigt je Shop und Status, was die App übernimmt. Verdacht: Status „Bezahlt“ (wird seit 18.12.2026 ignoriert) – Gabriel entscheidet nach der Prüfung.
 - **Mehrpaket-Labels:** SESES erzeugt bei schweren Bestellungen heute schon automatisch Mehrpaket-Labels (Billbee/Versanddienst). Die App teilt selbst nach Gewichtsgrenze auf. **Vor dem ersten Label-Test abstimmen**, damit keine Labels doppelt entstehen.
 - Versanddienst/-produkt: an einer echten SESES-Bestellung prüfen, ob `ShippingProviderId` / `ShippingProviderProductId` gesetzt sind (Aktion `diagnose` der Edge Function).
 

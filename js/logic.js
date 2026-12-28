@@ -18,8 +18,8 @@
   };
   const withDefaults = c => Object.assign({}, CUSTOMER_DEFAULTS, c || {});
 
-  // Nur „Bestätigt“ gilt als neu (Entscheidung 18.12.2026: „Bezahlt“ wird ignoriert)
-  const isNew = o => o.status === 'bestaetigt';
+  // „Bestätigt“ und „Bezahlt“ gelten als neu (Entscheidung Gabriel 28.12.2026, bis auf Widerruf)
+  const isNew = o => o.status === 'bestaetigt' || o.status === 'bezahlt';
   // Notiz vorhanden → im Büro eigene Liste „Neu mit Hinweis“, damit „Neu“ auf einmal gedruckt werden kann
   const hasNote = o => !!String(o.note || '').trim();
   const splitNew = list => ({ohne: list.filter(o => isNew(o) && !hasNote(o)), mit: list.filter(o => isNew(o) && hasNote(o))});

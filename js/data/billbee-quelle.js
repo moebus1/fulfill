@@ -40,6 +40,9 @@
       // Labels werden in Billbee nicht storniert: ungenutzte Labels kosten nichts (nur Gescanntes wird berechnet)
       async cancelLabel() {},
 
+      // Edge Function wach halten, damit der nächste Scan nicht auf ihren Start wartet.
+      // Kein Billbee-Aufruf: Codes, die keine Zahl sind, beantwortet die Function sofort mit „nichts gefunden“.
+      async warmUp() { await call('scan', {code: 'wach'}); },
       // Einstellungen → „Shops prüfen“: Anzahl Bestellungen je Shop und Status seit Datum (ms)
       checkShops: (kunde, seit) => call('shops', {kunde, seit: new Date(seit).toISOString()}),
 

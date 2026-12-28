@@ -85,9 +85,16 @@
       const rows = [], ships = [];
       for (let i = 0; i < ids.length; i += 200) {          // URL-Länge begrenzen
         const part = ids.slice(i, i + 200);
-        rows.push(...must(await client.from('bestellungen').select('*').in('billbee_id', part)));
-        ships.push(...must(await client.from('sendungen').select('*').in('billbee_id', part)));
+        const [r, s] = await appRows(part);
+        rows.push(...r); ships.push(...s);
       }
+      return mergeAll(orders, rows, ships);
+    }
+    const appRows = async ids => (await Promise.all([
+      client.from('bestellungen').select('*').in('billbee_id', ids),
+      client.from('sendungen').select('*').in('billbee_id', ids)
+    ])).map(must);
+    function mergeAll(orders, rows, ships) {
       const rowBy = new Map(rows.map(r => [key(r.kunde_id, r.billbee_id), r]));
       const shipBy = new Map();
       ships.forEach(s => { const k = key(s.kunde_id, s.billbee_id); if (!shipBy.has(k)) shipBy.set(k, []); shipBy.get(k).push(s); });
@@ -118,7 +125,16 @@
       },
 
       async listOrders() { return withAppData(await quelle.listOrders()); },
-      async findOrdersByCode(code) { return withAppData(await quelle.findOrdersByCode(code)); },
+      // Scan: Billbee und App-Daten gleichzeitig abfragen (der Barcode enthält die Billbee-ID)
+      async findOrdersByCode(code) {
+        const id = String(code).trim();
+        const app = appRows([id]);
+        app.catch(() => {});                 // Fehler erst melden, wenn Billbee geantwortet hat
+        const orders = await quelle.findOrdersByCode(id);
+        if (!orders.every(o => String(o.id) === id)) return withAppData(orders);
+        const [rows, ships] = await app;
+        return mergeAll(orders, rows, ships);
+      },
 
       async markPrinted(orders) {
         if (!customers.length) await loadCustomers();
@@ -132,9 +148,11 @@
       async getDeliveryNote(o) { return quelle.getDeliveryNote(o); },
 
       async createLabel(o, {weightKg, caption}) {
-        await upsertRow(o, {});
+        const [, count] = await Promise.all([
+          upsertRow(o, {}),
+          client.from('sendungen').select('id').eq('kunde_id', o.customerId).eq('billbee_id', String(o.id)).then(r => must(r).length)
+        ]);
         const r = await quelle.createLabel(o, {weightKg, caption});
-        const count = must(await client.from('sendungen').select('id').eq('kunde_id', o.customerId).eq('billbee_id', String(o.id))).length;
         const row = must(await client.from('sendungen').insert({
           kunde_id: o.customerId, billbee_id: String(o.id), paket_nr: count + 1, versanddienst: r.carrier,
           sendungsnummer: r.tracking, gewicht_kg: weightKg
@@ -143,8 +161,9 @@
       },
       async markShipped(o) {
         await setStatus(o, 'versendet');
-        await upsertRow(o, {versendet_am: iso(Date.now())});
-        return fresh(o);
+        const now = Date.now();
+        await upsertRow(o, {versendet_am: iso(now)});
+        return Object.assign({}, o, {status: 'versendet', shippedAt: now});   // ohne neuen Billbee-Abruf
       },
       async cancelLabel(o, tracking) {
         await quelle.cancelLabel(o, tracking);
@@ -158,7 +177,7 @@
         }
         return after;
       },
-      async ackNote(o) { await upsertRow(o, {hinweis_bestaetigt_am: iso(Date.now())}); return fresh(o); },
+      async ackNote(o) { await upsertRow(o, {hinweis_bestaetigt_am: iso(Date.now())}); return Object.assign({}, o, {ack: true}); },
       async setPalette(o) {
         if (L.isNew(o)) await setStatus(o, 'fulfillment');
         await upsertRow(o, {palette_am: iso(Date.now())});
@@ -216,6 +235,8 @@
 
       // Einrichtung: Status-IDs, Versanddienste, Versandfelder einer Bestellung (nur Billbee)
       diagnose: quelle.diagnose ? (kunde, id) => quelle.diagnose(kunde, id) : undefined,
+
+      warmUp: quelle.warmUp ? () => quelle.warmUp() : undefined,
 
       // Demo-Bestellungen nachlegen, solange die Quelle eine Demo ist
       addDemoOrders: quelle.addDemoOrders ? n => quelle.addDemoOrders(n) : undefined

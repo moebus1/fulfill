@@ -78,7 +78,7 @@ export function mapReportOrder(o, customerId) {
 // ---------- Shop-Prüfung: welche Bestellungen je Shop und Status kommen in die App? ----------
 export const shopName = o => (o.Seller && o.Seller.BillbeeShopName) || (o.Seller && o.Seller.BillbeeShopId ? 'Shop ' + o.Seller.BillbeeShopId : 'Ohne Shop (z. B. von Hand angelegt)');
 const STATE_NAMES = {2: 'Bestätigt', 3: 'Bezahlt', 4: 'Versendet', 6: 'Gelöscht', 8: 'Storniert', 16: 'Im Fulfillment'};
-const LISTED = {[STATE.BESTAETIGT]: 'ja', [STATE.IM_FULFILLMENT]: 'ja', [STATE.VERSENDET]: 'heute'};
+const LISTED = {[STATE.BESTAETIGT]: 'ja', [STATE.BEZAHLT]: 'ja', [STATE.IM_FULFILLMENT]: 'ja', [STATE.VERSENDET]: 'heute'};
 /* orders: Billbee-Bestellungen, enumStates: Antwort von /enums/orderstates (optional, für Namen seltener Status)
    → [{shop, status, statusId, anzahl, inApp: 'ja' | 'heute' | 'nein'}], nur Zahlen, keine Endkundendaten */
 export function shopOverview(orders, enumStates) {
@@ -188,7 +188,7 @@ export function createBillbeeClient(opts) {
   return {
     call,
 
-    // Offene Bestellungen (Bestätigt, Im Fulfillment; „Bezahlt“ wird ignoriert) und heute versendete
+    // Offene Bestellungen (Bestätigt, Bezahlt, Im Fulfillment; alle Shops) und heute versendete
     async openOrders(sinceIso) {
       const out = [];
       const page = async q => {
@@ -199,7 +199,7 @@ export function createBillbeeClient(opts) {
           if (!pg || p >= (pg.TotalPages || 1)) break;
         }
       };
-      await page([STATE.BESTAETIGT, STATE.IM_FULFILLMENT].map(s => 'orderStateId=' + s).join('&'));
+      await page([STATE.BESTAETIGT, STATE.BEZAHLT, STATE.IM_FULFILLMENT].map(s => 'orderStateId=' + s).join('&'));
       await page('orderStateId=' + STATE.VERSENDET + '&modifiedAtMin=' + encodeURIComponent(String(sinceIso).replace(/\.\d+Z$/, 'Z')));
       return out;
     },

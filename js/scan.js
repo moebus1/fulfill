@@ -12,20 +12,26 @@
        onChange      () → Anzeige neu zeichnen (nach jeder Änderung)
        printLabels   (labelDocs) → Labels drucken (Demo: Vorschau oder Druckdialog)
        beep          (art) → Ton ('ok' | 'warn' | 'info' | 'err')
-       now           () → Zeit in ms (für Tests austauschbar) */
+       now, sleep    Zeit in ms, Warten in ms (für Tests austauschbar) */
+  const RETRY_MS = [2000, 5000];       // Status „Versendet“ bei Fehler wiederholen
   function createScanStation(deps) {
     const now = deps.now || Date.now;
     const beep = deps.beep || (() => {});
+    const sleep = deps.sleep || (ms => new Promise(r => setTimeout(r, ms)));
     const state = {
       armed: null,       // 'PALETTE' | 'STORNO' nach Steuer-Barcode
       pending: null,     // {type: 'note'|'extra', id, until} – wartet auf erneuten Scan
       last: null,        // {code, at} für Doppelscan
       busy: false,
+      again: false,      // während der Verarbeitung nochmal gescannt (wird ignoriert)
+      queued: 0,         // weitere Scans in der Warteschlange
+      alerts: [],        // Störungen, die stehen bleiben, bis jemand sie bestätigt
       panel: {cls: 'idle', t: 'Bereit', s: 'Lieferschein scannen', d: ''},
       labels: [],        // [{tracking, doc}] zuletzt erzeugte Labels
       recent: []         // letzte Scans
     };
 
+    const secs = since => ((now() - since) / 1000).toFixed(1).replace('.', ',') + ' s';   // Scan bis Druck
     const panel = (cls, t, s, d, sound) => { state.panel = {cls, t, s, d: d || ''}; if (sound) beep(sound); };
     const recent = (code, cls, text) => { state.recent.unshift({at: now(), code, cls, text}); state.recent = state.recent.slice(0, 12); };
     const log = (type, o, cust, s) => deps.ds.addLog({
@@ -34,8 +40,33 @@
       tracking: s ? s.tracking : (o.dsv || ''), weightKg: s ? s.weightKg : o.weightKg, items: L.qtySum(o)
     });
 
+    const wait = text => { state.busy = true; panel('wait', 'Bitte warten …', text, 'Nicht nochmal scannen.'); deps.onChange(); };
+    const alert = text => { state.alerts.push(text); beep('err'); deps.onChange(); };
+
+    // Nach dem Druck im Hintergrund: Protokoll und Status „Versendet“. Der nächste Lieferschein muss darauf
+    // nicht warten; ein erneuter Scan derselben Bestellung schon (settling, Schlüssel = Barcode-Inhalt).
+    const settling = new Map();
+    function finish(o, logs, ship) {
+      const run = (async () => {
+        const res = await Promise.allSettled(logs);
+        if (res.some(r => r.status === 'rejected')) alert(`Bestellung ${o.no}: Label ist gedruckt, fehlt aber im Protokoll. Büro informieren (Abrechnung).`);
+        for (let i = 0; ship; i++) {
+          try { await deps.ds.markShipped(o); return; }
+          catch (e) {
+            if (i < RETRY_MS.length) { await sleep(RETRY_MS[i]); continue; }
+            alert(`Bestellung ${o.no}: Label ist gedruckt, aber der Status „Versendet“ fehlt in Billbee. Paket normal verschicken, Büro informieren. (${e && e.message || e})`);
+            return;
+          }
+        }
+      })();
+      const keys = [String(o.id), String(o.no)];
+      keys.forEach(k => settling.set(k, run));
+      run.then(() => keys.forEach(k => { if (settling.get(k) === run) settling.delete(k); }));
+    }
+
     // Scans nacheinander abarbeiten, auch wenn der Scanner schneller ist als Billbee
     let queue = Promise.resolve();
+    const open = new Set();      // Lieferscheine in Arbeit oder in der Warteschlange
     function handleScan(raw) {
       // Scanner mit US-Tastaturlayout an deutschem Windows: aus „-“ wird „ß“ (Steuer-Barcodes CMD-…)
       const code = String(raw || '').trim().replace(/ß/g, '-');
@@ -43,11 +74,22 @@
       const t = now();
       if (L.isDoubleScan(state.last, code, t)) return queue;   // versehentlicher Doppelscan
       state.last = {code, at: t};
-      queue = queue.then(() => process(code)).catch(err => {
+      // Ungeduldiger Mehrfachscan: Der Lieferschein ist schon dran. Ohne diese Sperre gäbe es Zusatzlabels.
+      const isCmd = /^CMD-/i.test(code);
+      if (!isCmd && open.has(code)) { state.again = true; deps.onChange(); return queue; }
+      if (!isCmd) open.add(code);
+      if (state.busy) { state.queued++; deps.onChange(); }
+      let waiting = state.busy;
+      queue = queue.then(() => { if (waiting) state.queued--; waiting = false; state.again = false; return process(code, t); }).catch(err => {
         state.armed = null; state.pending = null;
         panel('red', 'Fehler', esc(err && err.message || err), 'Nochmal scannen. Wenn es wieder passiert: Büro informieren.', 'err');
         recent(code, 'red', 'Fehler');
-      }).then(() => { state.busy = false; deps.onChange(); });
+      }).then(() => {
+        open.delete(code);
+        // Doppelscan-Sperre ab jetzt: ein Scan genau beim Fertigwerden zählt nicht als Bestätigung
+        if (!isCmd && state.last && state.last.code === code) state.last = {code, at: now()};
+        state.busy = false; state.again = false; deps.onChange();
+      });
       return queue;
     }
     // Simulierter Scan aus den Demo-Werkzeugen: ohne Doppelscan-Sperre
@@ -58,7 +100,7 @@
       deps.printLabels(made.map(m => m.label));
     }
 
-    async function process(code) {
+    async function process(code, scannedAt) {
       const t = now();
       if (state.pending && t > state.pending.until) state.pending = null;
       const up = code.toUpperCase();
@@ -67,7 +109,8 @@
       if (up === 'CMD-PALETTE') { state.armed = 'PALETTE'; state.pending = null; return panel('blue', 'Palette-Modus', 'Jetzt den Lieferschein scannen – es wird kein Label erzeugt', '', 'info'); }
       if (up === 'CMD-STORNO')  { state.armed = 'STORNO';  state.pending = null; return panel('orange', 'Storno-Modus', 'Jetzt den Lieferschein scannen – das zuletzt erzeugte Label wird storniert', '', 'warn'); }
 
-      state.busy = true; deps.onChange();
+      wait('Bestellung wird geladen');
+      await settling.get(code);      // Status derselben Bestellung wird noch gesetzt
       const hits = await deps.ds.findOrdersByCode(code);
       if (!hits.length) {
         state.armed = null;
@@ -98,7 +141,7 @@
 
       if (!L.scannable(o)) {
         state.armed = null;
-        panel('red', 'Nicht freigegeben', `${tag} hat in Billbee den Status „${esc(o.billbeeState || o.status)}“`, 'Nur Bestätigt, Im Fulfillment oder Versendet. Büro informieren.', 'err');
+        panel('red', 'Nicht freigegeben', `${tag} hat in Billbee den Status „${esc(o.billbeeState || o.status)}“`, 'Nur Bestätigt, Bezahlt, Im Fulfillment oder Versendet. Büro informieren.', 'err');
         return recent(o.no, 'red', 'Status nicht freigegeben');
       }
 
@@ -139,11 +182,15 @@
         return recent(o.no, 'red', 'Gewicht fehlt');
       }
 
+      // Labels sind schon da, nur der Status fehlt (z. B. Verbindung abgebrochen): Status nachholen, keine neuen Labels
+      const weights = L.splitWeights(o.weightKg, cust.limitKg), n = weights.length;
+      if (o.status !== 'versendet' && L.activeShip(o).length >= n) o = await deps.ds.markShipped(o);
+
       // Hinweis muss bestätigt werden (erneuter Scan innerhalb 60 s)
       if (o.note && !o.ack && o.status !== 'versendet') {
         if (state.pending && state.pending.type === 'note' && state.pending.id === o.id) { state.pending = null; o = await deps.ds.ackNote(o); }
         else {
-          state.pending = {type: 'note', id: o.id, until: t + L.NOTE_CONFIRM_MS};
+          state.pending = {type: 'note', id: o.id, until: now() + L.NOTE_CONFIRM_MS};
           panel('yellow', 'Hinweis beachten', esc(o.note), 'Gelesen? Lieferschein erneut scannen, dann kommt das Label.' + (L.paletteWarn(o, cust) ? '<br><b>Palette erwähnt:</b> Falls Palette, zuerst ABBRUCH, dann PALETTE und Lieferschein scannen.' : ''), 'warn');
           return recent(o.no, 'yellow', 'Hinweis angezeigt');
         }
@@ -154,45 +201,51 @@
         if (state.pending && state.pending.type === 'extra' && state.pending.id === o.id) {
           state.pending = null;
           const cnt = L.activeShip(o).length;
+          wait('Weiteres Label wird erstellt');
           const m = await deps.ds.createLabel(o, {weightKg: L.extraWeight(o.weightKg, cnt, cust.limitKg), caption: (cnt + 1) + ' (Zusatz)'});
-          await log('paket', o, cust, m.shipment);
           showLabels([m]);
+          finish(o, [log('paket', o, cust, m.shipment)], false);
           panel('green', 'Weiteres Label gedruckt', `${tag} · Paket ${m.shipment.pkg} · ${fmtKg(m.shipment.weightKg)}`, `${esc(o.carrier)} · ${esc(o.rcpt.name)} · Gewicht ggf. im Büro korrigieren`, 'ok');
-          return recent(o.no, 'green', `Zusatzpaket ${m.shipment.pkg}`);
+          return recent(o.no, 'green', `Zusatzpaket ${m.shipment.pkg} · ${secs(scannedAt)}`);
         }
-        state.pending = {type: 'extra', id: o.id, until: t + L.EXTRA_CONFIRM_MS};
+        state.pending = {type: 'extra', id: o.id, until: now() + L.EXTRA_CONFIRM_MS};
         panel('orange', 'Bereits versendet', `${tag} hat schon ${L.activeShip(o).length} Label(s)`, 'Weiteres Paket nötig? Lieferschein innerhalb von 30 Sekunden erneut scannen.', 'warn');
         return recent(o.no, 'orange', 'bereits versendet');
       }
 
       // Normalfall: Labels nach Gewichtsgrenze
-      const weights = L.splitWeights(o.weightKg, cust.limitKg), n = weights.length;
-      const made = [];
+      // Gab es beim letzten Versuch schon einen Teil der Labels, kommen nur die fehlenden dazu
+      const made = [], logs = [], have = L.activeShip(o).length;
       try {
-        for (let i = 0; i < n; i++) {
+        for (let i = have; i < n; i++) {
+          wait(n > 1 ? `Label ${i + 1} von ${n} wird erstellt` : 'Label wird erstellt');
           const m = await deps.ds.createLabel(o, {weightKg: weights[i], caption: (i + 1) + ' von ' + n});
-          await log('paket', o, cust, m.shipment);
           made.push(m);
+          logs.push(log('paket', o, cust, m.shipment));
+          logs[logs.length - 1].catch(() => {});   // ausgewertet in finish()
         }
       } catch (err) {
-        if (made.length) showLabels(made);
-        throw new Error(`${made.length} von ${n} Labels erstellt – ${err && err.message || err}`);
+        if (made.length) { showLabels(made); finish(o, logs, false); }
+        throw new Error(`${have + made.length} von ${n} Labels erstellt – ${err && err.message || err}`);
       }
-      await deps.ds.markShipped(o);
       state.pending = null;
       showLabels(made);
-      panel('green', n > 1 ? `${n} Labels gedruckt` : 'Label gedruckt',
+      finish(o, logs, true);
+      panel('green', made.length > 1 ? `${made.length} Labels gedruckt` : 'Label gedruckt',
         n > 1 ? `${n} Pakete à ${fmtKg(weights[0])} · ${tag}` : `1 Paket · ${fmtKg(o.weightKg)} · ${tag}`,
         `${esc(o.carrier)} · ${esc(o.rcpt.name)}, ${esc(o.rcpt.city)}`, 'ok');
-      recent(o.no, 'green', n > 1 ? `${n} Pakete` : '1 Paket');
+      recent(o.no, 'green', (n > 1 ? `${n} Pakete` : '1 Paket') + ' · ' + secs(scannedAt));
     }
 
     function reset() {
-      state.armed = null; state.pending = null; state.labels = []; state.recent = [];
+      state.armed = null; state.pending = null; state.labels = []; state.recent = []; state.alerts = [];
       panel('idle', 'Bereit', 'Lieferschein scannen', '');
     }
 
-    return {state, handleScan, simulate, reset};
+    // Warten, bis auch alles im Hintergrund erledigt ist (Tests)
+    const idle = async () => { await queue; await Promise.all(settling.values()); };
+
+    return {state, handleScan, simulate, reset, alert, idle};
   }
 
   RS.scan = {createScanStation};

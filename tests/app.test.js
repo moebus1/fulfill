@@ -76,7 +76,7 @@ function setup() {
     async init() { customers = await ds.getCustomers(); },
     tick(ms) { clock += ms; },
     async order(no) { return (await ds.findOrdersByCode(no))[0]; },
-    async scan(code) { clock += 2000; await st.handleScan(code); return st.state.panel; }
+    async scan(code) { clock += 2000; await st.handleScan(code); await st.idle(); return st.state.panel; }
   };
 }
 
@@ -271,4 +271,88 @@ test('Supabase: Auswertung liest alle Seiten, holt Fehlendes nach und meldet Lü
   assert.deepEqual(d.orders.map(o => o.id), ['1', '2', '3', '8']);
   assert.deepEqual(d.notFound, ['N9']);
   assert.equal(d.complete, false, 'Billbee meldet 4, geliefert wurden 3 verschiedene');
+});
+
+// ---------- Scan-Platz: Tempo und Schutz vor Mehrfachscans ----------
+function slowStation(over) {
+  let clock = 1e12;
+  const o = {id: '77', no: 'A-77', customerId: 'seses', status: 'fulfillment', carrier: 'DHL', weightKg: 30, note: '', tags: [],
+             items: [{sku: 'K6', name: 'Karton', qty: 2, weightKg: 15}], rcpt: {name: 'Erika', city: 'Coburg'}, shipments: []};
+  const seen = [], printed = [], calls = [];
+  const ds = Object.assign({
+    findOrdersByCode: async c => { calls.push('find'); return c === o.id ? [{...o, shipments: o.shipments.slice()}] : []; },
+    createLabel: async (x, {weightKg}) => {
+      calls.push('label');
+      const s = {pkg: o.shipments.length + 1, carrier: 'DHL', tracking: 'T' + (o.shipments.length + 1), weightKg, active: true};
+      o.shipments.push(s); return {shipment: s, label: {kind: 'pdf', base64: s.tracking}};
+    },
+    markShipped: async () => { calls.push('status'); o.status = 'versendet'; return {...o}; },
+    addLog: async () => { calls.push('log'); }
+  }, over && over(o, calls));
+  const st = scan.createScanStation({ds, now: () => clock, sleep: async () => {}, onChange: () => seen.push(st.state.panel.cls),
+    printLabels: d => { calls.push('druck'); printed.push(...d); }, customerOf: () => L.withDefaults({name: 'SESES'})});
+  return {st, o, seen, printed, calls, tick: ms => { clock += ms; }};
+}
+
+test('Warteanzeige kommt sofort, Mehrfachscans während der Verarbeitung erzeugen keine Zusatzlabels', async () => {
+  let go; const gate = new Promise(r => { go = r; });
+  const t = slowStation(o => ({findOrdersByCode: async () => { await gate; return [{...o, shipments: o.shipments.slice()}]; }}));
+  t.st.handleScan('77');
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(t.st.state.panel.cls, 'wait', 'vor der Antwort aus Billbee');
+  for (let i = 0; i < 4; i++) { t.tick(2000); t.st.handleScan('77'); }
+  assert.equal(t.st.state.again, true);
+  go(); await t.st.idle();
+  assert.equal(t.printed.length, 2, '30 kg → genau 2 Labels');
+  assert.equal(t.st.state.panel.cls, 'green');
+  t.tick(500); await t.st.handleScan('77');      // Scan genau beim Fertigwerden
+  assert.equal(t.st.state.panel.cls, 'green');
+  t.tick(2000); await t.st.handleScan('77');
+  assert.equal(t.st.state.panel.cls, 'orange');
+  assert.equal(t.printed.length, 2);
+});
+
+test('Label wird gedruckt, bevor der Status gesetzt ist; der nächste Lieferschein muss nicht warten', async () => {
+  let go; const gate = new Promise(r => { go = r; });
+  const t = slowStation(o => ({markShipped: async () => { await gate; o.status = 'versendet'; return {...o}; }}));
+  await t.st.handleScan('77');
+  assert.equal(t.printed.length, 2);
+  assert.equal(t.st.state.panel.cls, 'green');
+  await t.st.handleScan('88');
+  assert.equal(t.st.state.panel.t, 'Unbekannte Bestellung');
+  t.tick(3000);
+  const again = t.st.handleScan('77');            // gleiche Bestellung wartet auf ihren Status
+  go(); await again;
+  assert.equal(t.st.state.panel.cls, 'orange');
+  assert.equal(t.printed.length, 2);
+});
+
+test('Status scheitert: Label bleibt gültig, Hinweis bleibt stehen, erneuter Scan holt nur den Status nach', async () => {
+  let kaputt = true, versuche = 0;
+  const t = slowStation(o => ({markShipped: async () => { versuche++; if (kaputt) throw new Error('Netz weg'); o.status = 'versendet'; return {...o}; }}));
+  await t.st.handleScan('77'); await t.st.idle();
+  assert.equal(versuche, 3);
+  assert.equal(t.st.state.alerts.length, 1);
+  kaputt = false; t.tick(5000);
+  await t.st.handleScan('77'); await t.st.idle();
+  assert.equal(t.o.status, 'versendet');
+  assert.equal(t.st.state.panel.cls, 'orange');
+  assert.equal(t.printed.length, 2, 'keine doppelten Labels');
+});
+
+test('Fehler nach dem ersten von zwei Labels: erneuter Scan erzeugt nur das fehlende', async () => {
+  let n = 0, protokoll = 0;
+  const t = slowStation(o => ({addLog: async () => { protokoll++; }, createLabel: async (x, {weightKg}) => {
+    if (++n === 2) throw new Error('DHL antwortet nicht');
+    const s = {pkg: o.shipments.length + 1, carrier: 'DHL', tracking: 'T' + n, weightKg, active: true};
+    o.shipments.push(s); return {shipment: s, label: {kind: 'pdf', base64: s.tracking}};
+  }}));
+  await t.st.handleScan('77'); await t.st.idle();
+  assert.equal(t.st.state.panel.cls, 'red');
+  assert.equal(t.printed.length, 1);
+  t.tick(3000); await t.st.handleScan('77'); await t.st.idle();
+  assert.equal(t.st.state.panel.cls, 'green');
+  assert.equal(t.printed.length, 2);
+  assert.equal(protokoll, 2);
+  assert.equal(t.o.status, 'versendet');
 });
