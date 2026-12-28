@@ -113,13 +113,14 @@ test('Große Billbee-IDs (über 2^53) bleiben exakt – beim Lesen und beim Send
   await assert.rejects(c.label('12a', {providerId: '1', productId: '2', weightKg: 1}), /Ungültige ID/);
 });
 
-test('Billbee-Client: offene Bestellungen nur mit Status Bestätigt und Im Fulfillment, nicht Bezahlt', async () => {
+test('Billbee-Client: offene Bestellungen mit Status Bestätigt, Bezahlt und Im Fulfillment, ohne Shop-Filter', async () => {
   const {createBillbeeClient} = await bb();
   const f = fakeFetch([{status: 200, body: {Data: [ORDER], Paging: {TotalPages: 1}}}, {status: 200, body: {Data: [], Paging: {TotalPages: 1}}}]);
   const c = createBillbeeClient({apiKey: 'K', user: 'u', password: 'p', fetch: f.fn, sleep: async () => {}});
   await c.openOrders('2026-12-18T00:00:00.000Z');
   const states = u => [...new URL(u).searchParams.getAll('orderStateId')];
-  assert.deepEqual(states(f.calls[0].url), ['2', '16']);
+  assert.deepEqual(states(f.calls[0].url), ['2', '3', '16']);
+  assert.equal(new URL(f.calls[0].url).searchParams.has('shopId'), false);
   assert.deepEqual(states(f.calls[1].url), ['4']);
   assert.equal(new URL(f.calls[1].url).searchParams.get('modifiedAtMin'), '2026-12-18T00:00:00Z');
 });
@@ -139,7 +140,7 @@ test('Shop-Prüfung: alle Shops und Status seit Stichtag, gezählt ohne Endkunde
   assert.equal(r.vollstaendig, true);
   const z = shopOverview(r.orders, [{Id: 14, Name: 'Angeboten'}]);
   assert.deepEqual(z.map(x => [x.shop, x.status, x.anzahl, x.inApp]), [
-    ['B2B', 'Bestätigt', 1, 'ja'], ['Endverbraucher', 'Bezahlt', 2, 'nein'], ['Ohne Shop (z. B. von Hand angelegt)', 'Angeboten', 1, 'nein']]);
+    ['B2B', 'Bestätigt', 1, 'ja'], ['Endverbraucher', 'Bezahlt', 2, 'ja'], ['Ohne Shop (z. B. von Hand angelegt)', 'Angeboten', 1, 'nein']]);
   assert.ok(!JSON.stringify(z).includes('Musterfrau'));
   assert.equal((await c.ordersSince('2026-12-14T23:00:00.000Z', 1)).vollstaendig, false);
 });
@@ -184,7 +185,7 @@ test('Bestellquelle Billbee: Aufrufe der Edge Function und Fehlertexte', async (
   await assert.rejects(q.createLabel({...o, shipping: {}}, {weightKg: 1}), /Versanddienst fehlt/);
 });
 
-test('Scan-Platz: fehlender Versanddienst und nicht freigegebener Status (auch „Bezahlt“) → rot', async () => {
+test('Scan-Platz: fehlender Versanddienst und nicht freigegebener Status → rot; „Bezahlt“ ist freigegeben', async () => {
   const {mapOrder} = await bb();
   const orders = [mapOrder({...ORDER, State: 2, ShippingProviderId: null}, 'seses'), mapOrder({...ORDER, BillBeeOrderId: 5, State: 1}, 'seses'),
     mapOrder({...ORDER, BillBeeOrderId: 6}, 'seses')];
@@ -196,8 +197,14 @@ test('Scan-Platz: fehlender Versanddienst und nicht freigegebener Status (auch �
   assert.equal(st.state.panel.t, 'Versanddienst fehlt');
   await st.simulate('5');
   assert.equal(st.state.panel.t, 'Nicht freigegeben');
-  await st.simulate('6');   // Status 3 = Bezahlt wird seit 18.12.2026 ignoriert
-  assert.equal(st.state.panel.t, 'Nicht freigegeben');
+  // Status 3 = Bezahlt gilt seit 28.12.2026 wie Bestätigt: Label und „Versendet“
+  let shipped = 0;
+  ds.createLabel = async () => ({shipment: {pkg: 1, carrier: 'DHL', tracking: 'T1', weightKg: 16.8, at: Date.now(), active: true}, label: {kind: 'pdf', base64: 'TA=='}});
+  ds.markShipped = async o => { shipped++; return {...o, status: 'versendet', shipments: []}; };
+  await st.simulate('6');
+  assert.equal(st.state.panel.cls, 'green', st.state.panel.s);
+  assert.equal(shipped, 1);
+  assert.deepEqual([L.isNew(orders[2]), L.isNew(orders[1])], [true, false]);
 });
 
 test('Stichtag: ältere Bestellungen nicht in der App, am Scan-Platz rot', async () => {
