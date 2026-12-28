@@ -33,6 +33,10 @@
         const r = await call('label', {kunde: o.customerId, id: o.id, nr: o.no, providerId: s.providerId, productId: s.productId, gewichtKg: weightKg});
         return {carrier: o.carrier || r.carrier || '', tracking: r.tracking, label: {kind: 'pdf', base64: r.pdf}};
       },
+      async listModified(kunde, seit, seite) {
+        const r = await call('auswertung', {kunde, seit: new Date(seit).toISOString(), seite});
+        return {orders: r.bestellungen || [], pages: r.seiten || 1, total: r.gesamt};
+      },
       // Labels werden in Billbee nicht storniert: ungenutzte Labels kosten nichts (nur Gescanntes wird berechnet)
       async cancelLabel() {},
 

@@ -38,6 +38,8 @@
      paletteAt     als Palette erfasst (ms)                       │ (später Supabase)
      dsv, dsvAt    DSV-Sendungsnummer und Zeitpunkt               │
      shippedAt     versendet (ms)                                 │
+     bbShippedAt   nur Auswertung: Versanddatum laut Billbee (ms) oder null
+     bbLabels      nur Auswertung: Anzahl Sendungen laut Billbee
      shipments     [{pkg, carrier, tracking, weightKg, at, active, cancelAt}] ┘
 
    Dokument (Document) – Lieferschein oder Label zum Drucken
@@ -65,7 +67,8 @@
     setPalette:        'Bestellung geht auf Palette, „Spedition offen“ (order) → Order',
     setDsv:            'DSV-Sendungsnummer eintragen, „Versendet“ (order, number) → Order',
     addLog:            'Protokolleintrag schreiben (entry) → void',
-    listLog:           'Protokoll im Zeitraum (from, to) → LogEntry[]'
+    listLog:           'Protokoll im Zeitraum (from, to) → LogEntry[]',
+    listShipped:       'Auswertung: alle Bestellungen, die im Zeitraum versendet sein können (customerId, from, to, onProgress(seite, seiten)) → {orders: Order[], notFound: [Bestellnummer], complete}; L.report wählt daraus aus'
   };
 
   /* Bestellquelle: was Billbee liefert und tut. Wird von der Supabase-Umsetzung benutzt.
@@ -77,7 +80,8 @@
     getDeliveryNote:  'Original-Lieferschein (order) → Document',
     setStatus:        'Billbee-Status setzen (order, „fulfillment“ | „versendet“) → void',
     createLabel:      'Label bei Billbee erzeugen (order, {weightKg, caption}) → {carrier, tracking, label: Document}',
-    cancelLabel:      'Label stornieren (order, tracking) → void'
+    cancelLabel:      'Label stornieren (order, tracking) → void',
+    listModified:     'Auswertung: eine Seite aller seit einem Zeitpunkt geänderten Bestellungen, jeder Status (customerId, sinceMs, page) → {orders, pages, total}'
   };
 
   // Prüft, ob eine Umsetzung alle Methoden hat – hilft beim Austausch Demo ↔ Supabase/Billbee

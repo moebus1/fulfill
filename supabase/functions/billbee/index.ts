@@ -10,7 +10,7 @@
 //   ALLOWED_ORIGINS                       optional, kommagetrennt; Standard: GitHub Pages + localhost
 
 import {createClient} from 'npm:@supabase/supabase-js@2';
-import {createBillbeeClient, mapOrder, STATE_FOR, BillbeeError} from './billbee.js';
+import {createBillbeeClient, mapOrder, mapReportOrder, STATE_FOR, BillbeeError} from './billbee.js';
 
 const DEFAULT_ORIGINS = ['https://moebus1.github.io', 'http://localhost:8000', 'http://127.0.0.1:8000'];
 const origins = (Deno.env.get('ALLOWED_ORIGINS') || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -156,6 +156,13 @@ Deno.serve(async (req: Request) => {
         await pruefe(bb, k);
         const r = await bb.label(needId(), {providerId, productId, weightKg});
         return json(req, r);
+      }
+      // Auswertung: seitenweise alle seit einem Zeitpunkt geänderten Bestellungen (nur lesend, ohne Adressen)
+      case 'auswertung': {
+        const k = needKunde(), seit = new Date(String(body.seit || '')), seite = Number(body.seite) || 1;
+        if (isNaN(seit.getTime()) || !Number.isInteger(seite) || seite < 1) throw new BillbeeError('Zeitraum fehlt', 400);
+        const r = await billbeeFor(k.billbee_secret).modifiedOrders(seit.toISOString(), seite);
+        return json(req, {bestellungen: r.orders.map((o: unknown) => mapReportOrder(o, k.id)), seiten: r.seiten, gesamt: r.gesamt});
       }
       // Für die Einrichtung: Status-IDs und Versanddienste des Accounts, Versandfelder einer Bestellung
       case 'diagnose': {

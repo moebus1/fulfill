@@ -183,6 +183,34 @@
         }
       },
 
+      // Alles seit „from“ Geänderte aus Billbee, dazu die App-Daten. Was die App im Zeitraum versendet hat,
+      // aber nicht in der Billbee-Liste steht, wird einzeln nachgeholt.
+      async listShipped(customerId, from, to, onProgress) {
+        const byId = new Map();
+        let pages = 1, total = null;
+        for (let p = 1; p <= pages; p++) {
+          if (onProgress) onProgress(p, pages);
+          const r = await quelle.listModified(customerId, from, p);
+          pages = Math.max(pages, r.pages || 1);
+          if (p === 1) total = r.total;
+          r.orders.forEach(o => byId.set(o.id, o));
+        }
+        const complete = total == null || byId.size >= total;
+
+        const PAGE = 1000, notFound = [];
+        for (let i = 0; ; i += PAGE) {
+          const rows = must(await client.from('bestellungen').select('billbee_id, bestellnummer').eq('kunde_id', customerId)
+            .gte('versendet_am', iso(from)).lt('versendet_am', iso(to)).order('billbee_id').range(i, i + PAGE - 1));
+          for (const r of rows) {
+            if (byId.has(r.billbee_id)) continue;
+            const hit = (await quelle.findOrdersByCode(r.billbee_id)).find(o => o.customerId === customerId);
+            if (hit) byId.set(hit.id, hit); else notFound.push(r.bestellnummer || r.billbee_id);
+          }
+          if (rows.length < PAGE) break;
+        }
+        return {orders: await withAppData([...byId.values()]), notFound, complete};
+      },
+
       // Einrichtung: Status-IDs, Versanddienste, Versandfelder einer Bestellung (nur Billbee)
       diagnose: quelle.diagnose ? (kunde, id) => quelle.diagnose(kunde, id) : undefined,
 

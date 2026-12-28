@@ -69,6 +69,12 @@ export function mapOrder(o, customerId) {
   };
 }
 
+// Für die Auswertung: ohne Adresse, dafür mit Versanddatum und Anzahl der Sendungen laut Billbee
+export function mapReportOrder(o, customerId) {
+  const {rcpt: _adresse, ...m} = mapOrder(o, customerId);
+  return {...m, bbShippedAt: o.ShippedAt ? Date.parse(o.ShippedAt) : null, bbLabels: (o.ShippingIds || []).length};
+}
+
 // ---------- Große IDs verlustfrei ----------
 // Billbee-IDs sind int64 und liegen teils über 2^53 (z. B. 20000000122079427). JSON.parse würde sie runden
 // (auf Vielfache von 4) und damit eine falsche, womöglich fremde Bestellung treffen. Deshalb werden ganze Zahlen
@@ -177,6 +183,13 @@ export function createBillbeeClient(opts) {
       await page([STATE.BESTAETIGT, STATE.IM_FULFILLMENT].map(s => 'orderStateId=' + s).join('&'));
       await page('orderStateId=' + STATE.VERSENDET + '&modifiedAtMin=' + encodeURIComponent(String(sinceIso).replace(/\.\d+Z$/, 'Z')));
       return out;
+    },
+    // Auswertung: eine Seite aller seit sinceIso geänderten Bestellungen, jeder Status.
+    // Wer ab diesem Tag versendet wurde, wurde ab diesem Tag auch geändert – so fehlt keine versendete Bestellung.
+    async modifiedOrders(sinceIso, page) {
+      const r = await call('GET', '/orders?modifiedAtMin=' + encodeURIComponent(String(sinceIso).replace(/\.\d+Z$/, 'Z')) + '&pageSize=250&page=' + page);
+      const pg = (r && r.Paging) || {}, orders = (r && r.Data) || [];
+      return {orders, seiten: pg.TotalPages || 1, gesamt: pg.TotalRows == null ? null : pg.TotalRows};
     },
     async order(id) {
       try { const r = await call('GET', '/orders/' + encodeURIComponent(id)); return r && r.Data; }

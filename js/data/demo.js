@@ -170,6 +170,8 @@
       async addLog(e) { S.log.push(copy(e)); save(); },
       async listLog(from, to) { return copy(S.log.filter(l => l.at >= from && l.at < to)); },
 
+      async listShipped(customerId) { return {orders: copy(S.orders.filter(o => o.customerId === customerId)), notFound: [], complete: true}; },
+
       // ---- nur Demo ----
       async addDemoOrders(n) {
         for (let k = 0; k < n; k++) S.orders.push(randomOrder(S.nextNo++));

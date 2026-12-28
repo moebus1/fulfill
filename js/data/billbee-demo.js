@@ -65,6 +65,10 @@
         return {carrier: s.carrier, tracking: s.tracking, label: {kind: 'html', html: D.labelHTML(x, s, caption || '', c)}};
       },
       async cancelLabel() { /* Demo: nichts zu tun */ },
+      async listModified(kunde) {
+        const orders = S.orders.filter(o => o.customerId === kunde).map(o => Object.assign({}, o, {bbShippedAt: o.shippedToday || null, bbLabels: 0}));
+        return {orders: copy(orders), pages: 1, total: orders.length};
+      },
 
       // ---- nur Demo ----
       async addDemoOrders(n) {

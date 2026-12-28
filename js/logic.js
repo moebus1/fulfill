@@ -115,6 +115,48 @@
     return {orders: orders.size, pk: pk.length, pal: pal.length, art, byCar};
   }
 
+  // ---------- Auswertung für die Abrechnung: versendete Bestellungen, Pakete, Menge je SKU ----------
+  // Wann und wie wurde eine Bestellung versendet? null = nicht versendet; at null = versendet, aber ohne Datum.
+  // Der Zeitpunkt der App geht vor; ohne Scan in der App zählt das Versanddatum aus Billbee.
+  function shipInfo(o, cust) {
+    const active = activeShip(o);
+    const appAt = o.shippedAt || (active.length ? Math.min(...active.map(s => s.at)) : null);
+    let at = appAt;
+    if (!appAt) {
+      if (isNew(o) || o.status === 'bezahlt' || o.status === 'fulfillment' || o.status === 'storniert') return null;
+      if (!o.bbShippedAt && o.status !== 'versendet') return null;
+      at = o.bbShippedAt || null;
+    }
+    // Labels, die direkt in Billbee erzeugt wurden, kommen dazu; in der App stornierte Labels zählen nicht
+    const packages = active.length + Math.max(0, (o.bbLabels || 0) - (o.shipments || []).length);
+    return {at, viaApp: !!appAt, packages, palette: !packages && goesOnPalette(o, cust)};
+  }
+  /* Jede Bestellung zählt genau einmal, am Versandtag, mit allen Paketen und Artikeln.
+     → {orders, packages, palettes, qty, skus: [{sku, name, qty, orders}], list: [{o, at, viaApp, packages, palette}], undated: [Order]} */
+  function report(orders, from, to, cust, onlyApp) {
+    const list = [], undated = [], skus = new Map();
+    for (const o of orders) {
+      const s = shipInfo(o, cust);
+      if (!s || (onlyApp && !s.viaApp)) continue;
+      if (s.at == null) { undated.push(o); continue; }
+      if (s.at < from || s.at >= to) continue;
+      list.push(Object.assign({o}, s));
+      const seen = new Set();
+      o.items.forEach(i => {
+        const key = i.sku ? 's|' + i.sku : 'n|' + i.name;
+        if (!skus.has(key)) skus.set(key, {sku: i.sku, name: i.name, qty: 0, orders: 0});
+        const r = skus.get(key);
+        r.qty += i.qty;
+        if (!seen.has(key)) { seen.add(key); r.orders++; }
+      });
+    }
+    list.sort((a, b) => a.at - b.at);
+    const rows = [...skus.values()].sort((a, b) => b.qty - a.qty || String(a.sku).localeCompare(String(b.sku)));
+    const sum = f => list.reduce((a, x) => a + f(x), 0);
+    return {orders: list.length, packages: sum(x => x.packages), palettes: sum(x => x.palette ? 1 : 0),
+            qty: rows.reduce((a, r) => a + r.qty, 0), skus: rows, list, undated};
+  }
+
   // CSV für Excel: Semikolon, UTF-8 mit BOM
   function csv(rows) {
     return '﻿' + rows.map(r => r.map(v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
@@ -128,7 +170,7 @@
     STATUS, CUSTOMER_DEFAULTS, withDefaults, STACKS,
     isNew, hasNote, splitNew, orderDate, inScope, qtySum, activeShip, orderWeight, missingWeightItems,
     isPalette, paletteWarn, goesOnPalette, pkgCount, splitWeights, extraWeight,
-    flags, shippingMissing, scannable, stackOf, mainSku, sortForPrint, groupStacks, stats, csv,
+    flags, shippingMissing, scannable, stackOf, mainSku, sortForPrint, groupStacks, stats, shipInfo, report, csv,
     DOUBLE_SCAN_MS, NOTE_CONFIRM_MS, EXTRA_CONFIRM_MS, isDoubleScan, dayStart
   };
 })(globalThis.RS = globalThis.RS || {});

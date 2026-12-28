@@ -207,3 +207,66 @@ test('Supabase: keine Endkundenadressen in den Tabellen, Protokoll wird geschrie
   const log = await ds.listLog(0, Date.now() + 864e5);
   assert.equal(L.stats(log, 0, Date.now() + 864e5).pk, 4);
 });
+
+// ---------- Auswertung für die Abrechnung ----------
+const D1 = new Date(2026, 11, 1).getTime(), D2 = new Date(2026, 11, 2).getTime(), D3 = new Date(2026, 11, 3).getTime();
+const repOrder = (no, extra) => Object.assign({id: 'i' + no, no, status: 'versendet', items: [{sku: 'A', name: 'Flasche', qty: 2}], note: '', tags: [], shipments: []}, extra);
+const label = (at, active = true) => ({at, active});
+
+test('Auswertung: Zeitraum tagesgenau, Pakete, Menge je SKU', () => {
+  const r = L.report([
+    repOrder('1', {shippedAt: D1, shipments: [label(D1), label(D3)], bbLabels: 2}),           // Zusatzpaket später: zählt zur Bestellung
+    repOrder('2', {bbShippedAt: D3 - 1, bbLabels: 1, items: [{sku: 'A', name: 'Flasche', qty: 3}, {sku: 'BOX', name: 'Musterbox', qty: 1}, {sku: 'A', name: 'Flasche', qty: 1}]}),
+    repOrder('3', {bbShippedAt: D3, bbLabels: 1}),                                            // erster Tag danach
+    repOrder('4', {bbShippedAt: D1 - 1, bbLabels: 1})                                         // letzter Tag davor
+  ], D1, D3, {});
+  assert.deepEqual(r.list.map(x => x.o.no), ['1', '2']);
+  assert.deepEqual([r.orders, r.packages, r.palettes, r.qty], [2, 3, 0, 7]);
+  assert.deepEqual(r.skus, [{sku: 'A', name: 'Flasche', qty: 6, orders: 2}, {sku: 'BOX', name: 'Musterbox', qty: 1, orders: 1}]);
+});
+
+test('Auswertung: Storno, Zusatzlabel aus Billbee, Palette, nicht Versendetes, ohne Datum, nur App', () => {
+  const orders = [
+    repOrder('storno', {shippedAt: D1, shipments: [label(D1, false), label(D1)], bbLabels: 2}),  // 1 Paket
+    repOrder('extra', {shippedAt: D1, shipments: [label(D1)], bbLabels: 2}),                     // 1 App + 1 Billbee
+    repOrder('pal', {shippedAt: D1, spedition: true, dsv: 'X'}),
+    repOrder('offen', {status: 'fulfillment', bbShippedAt: D1}),
+    repOrder('weg', {status: 'storniert', bbShippedAt: D1}),
+    repOrder('fertig', {status: 'andere', bbShippedAt: D1, bbLabels: 1}),                        // z. B. „Abgeschlossen“
+    repOrder('ohne', {})
+  ];
+  const r = L.report(orders, D1, D2, {});
+  assert.deepEqual(r.list.map(x => [x.o.no, x.packages, x.palette]), [['storno', 1, false], ['extra', 2, false], ['pal', 0, true], ['fertig', 1, false]]);
+  assert.deepEqual(r.undated.map(o => o.no), ['ohne']);
+  assert.equal(L.report(orders, D1, D2, {}, true).orders, 3);
+});
+
+for (const [srcName, makeSource] of Object.entries(SOURCES)) {
+test(srcName + ': Auswertung nach Scans', async () => {
+  const {ds} = makeSource();
+  const customers = await ds.getCustomers();
+  const st = scan.createScanStation({ds, onChange: () => {}, printLabels: () => {}, customerOf: () => customers[0]});
+  for (const no of ['10453', '10454']) await st.simulate((await ds.findOrdersByCode(no))[0].id);
+  const from = Date.now() - 6e4, to = Date.now() + 6e4;
+  const d = await ds.listShipped('seses', from, to);
+  const r = L.report(d.orders, from, to, customers[0]);
+  assert.ok(d.complete);
+  assert.deepEqual([r.orders, r.packages, r.qty], [2, 5, 11]);
+  assert.deepEqual(r.skus.map(s => [s.sku, s.qty]), [['SES-K6', 9], ['SES-K12', 2]]);
+});
+}
+
+test('Supabase: Auswertung liest alle Seiten, holt Fehlendes nach und meldet Lücken', async () => {
+  const {client, quelle} = supa(true);
+  const ds = data.createSupabaseDataSource({client, quelle});
+  const bb = no => repOrder(no, {id: no, customerId: 'seses', bbShippedAt: D1, bbLabels: 1});
+  const pages = [[bb('1'), bb('2')], [bb('2'), bb('3')]], asked = [];
+  quelle.listModified = async (k, since, p) => { asked.push([k, since, p]); return {orders: pages[p - 1], pages: 2, total: 4}; };
+  quelle.findOrdersByCode = async id => (id === '8' ? [bb('8')] : []);
+  for (const id of ['8', '9']) client.db.bestellungen.push({kunde_id: 'seses', billbee_id: id, bestellnummer: 'N' + id, versendet_am: new Date(D1 + 1).toISOString()});
+  const d = await ds.listShipped('seses', D1, D2);
+  assert.deepEqual(asked, [['seses', D1, 1], ['seses', D1, 2]]);
+  assert.deepEqual(d.orders.map(o => o.id), ['1', '2', '3', '8']);
+  assert.deepEqual(d.notFound, ['N9']);
+  assert.equal(d.complete, false, 'Billbee meldet 4, geliefert wurden 3 verschiedene');
+});
