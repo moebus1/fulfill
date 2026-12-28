@@ -4,7 +4,7 @@
 (function (RS) {
   'use strict';
   const $ = s => document.querySelector(s);
-  const {dayStart} = RS.util;
+  const {dayStart, nextDay} = RS.util;
   const L = RS.logic;
 
   // ---------- Datenzugriff wählen ----------
@@ -39,6 +39,7 @@
 
   function defaultRange() { const d = new Date(); return {from: new Date(d.getFullYear(), d.getMonth(), 1).getTime(), to: dayStart(Date.now())}; }
   ctx.range = defaultRange();
+  ctx.report = Object.assign(defaultRange(), {data: null, onlyApp: false, error: ''});
 
   async function refresh() {
     if (!ds) return;
@@ -98,7 +99,7 @@
     });
     ctx.scan = station.state;
   }
-  function stop() { ds = null; station = null; ctx.scan = null; ctx.customers = []; ctx.orders = []; ctx.log = []; ctx.cust = null; ctx.selected.clear(); }
+  function stop() { ds = null; station = null; ctx.scan = null; ctx.customers = []; ctx.orders = []; ctx.log = []; ctx.cust = null; ctx.report.data = null; ctx.selected.clear(); }
 
   // ---------- Anmeldung (nur mit Supabase) ----------
   async function boot() {
@@ -142,7 +143,7 @@
     const typed = keepFocus && $('#scanin') ? $('#scanin').value : '';
     // Ladefehler als roter Hinweis statt Meldungsfenster (das der Browser unterdrücken kann)
     app.innerHTML = (ctx.loadError ? `<div class="loaderr">Fehler beim Laden – ${RS.util.esc(ctx.loadError)}</div>` : '')
-                  + (v === 'scan' ? RS.views.scan(ctx) : v === 'protokoll' ? RS.views.protokoll(ctx)
+                  + (v === 'scan' ? RS.views.scan(ctx) : v === 'protokoll' ? RS.views.protokoll(ctx) : v === 'auswertung' ? RS.views.auswertung(ctx)
                   : v === 'einstellungen' ? RS.views.einstellungen(ctx) : RS.views.buero(ctx));
     if (v === 'buero') syncSelection();
     if (keepFocus) { const i = $('#scanin'); if (i) { i.value = typed; i.focus(); } }
@@ -231,6 +232,37 @@
     document.body.appendChild(a); a.click(); a.remove();
   }
 
+  // ---------- Auswertung (Abrechnung) ----------
+  function presetRange(key) {
+    const n = new Date(), day = (y, m, d) => new Date(y, m, d).getTime(), y = n.getFullYear(), m = n.getMonth(), d = n.getDate();
+    return {heute: {from: day(y, m, d), to: day(y, m, d)}, gestern: {from: day(y, m, d - 1), to: day(y, m, d - 1)},
+            monat: {from: day(y, m, 1), to: day(y, m, d)}, vormonat: {from: day(y, m - 1, 1), to: day(y, m, 0)}}[key];
+  }
+  async function createReport(range) {
+    if (document.getElementById('busy')) return;   // Druck oder andere Auswertung läuft
+    const a = ctx.report, customerId = ctx.cust.id;
+    Object.assign(a, range, {data: null, error: ''});
+    if (!(a.from <= a.to)) { a.error = 'Das Bis-Datum liegt vor dem Von-Datum.'; return render(); }
+    render();
+    busy('Bestellungen werden aus Billbee geholt …');
+    try {
+      const r = await ds.listShipped(customerId, a.from, nextDay(a.to),
+        (p, n) => busy(`Bestellungen werden aus Billbee geholt …${n > 1 ? ` (Seite ${p} von ${n})` : ''}`));
+      a.data = Object.assign({customerId, from: range.from, to: range.to}, r);
+    } catch (e) { console.error(e); a.error = (e && e.message) || String(e); }
+    finally { busy(''); }
+    render();
+  }
+  function exportReport() {
+    const d = ctx.report.data, only = ctx.report.onlyApp;
+    if (!d) return;
+    const r = L.report(d.orders, d.from, nextDay(d.to), ctx.cust, only);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([L.csv(RS.views.reportCsvRows(ctx.cust, d, r, only))], {type: 'text/csv;charset=utf-8'}));
+    a.download = `rofru-auswertung_${ctx.cust.id}_${RS.util.isoDay(d.from)}_${RS.util.isoDay(d.to)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
   // ---------- Ereignisse ----------
   async function onAction(b) {
     const id = b.dataset.id;
@@ -264,6 +296,13 @@
         break;
       }
       case 'export-csv': await exportCSV(); return;
+      case 'report': {
+        const f = $('#a-from').value, t = $('#a-to').value;
+        if (f && t) await createReport({from: new Date(f + 'T00:00').getTime(), to: new Date(t + 'T00:00').getTime()});
+        return;
+      }
+      case 'report-preset': await createReport(presetRange(id)); return;
+      case 'report-csv': exportReport(); return;
       case 'reset':
         if (!ds.reset || !confirm('Alle Demo-Daten und das Protokoll zurücksetzen?')) return;
         await ds.reset(); station.reset(); break;
@@ -321,6 +360,7 @@
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'cust-sel') { device.customerId = t.value; saveDevice(); refreshAndRender(); return; }
+    if (t.id === 'a-only') { ctx.report.onlyApp = !!t.value; render(); return; }
     if (t.dataset.sel) { ctx.selected[t.checked ? 'add' : 'delete'](t.dataset.sel); syncSelection(); return; }
     if (t.dataset.selall) {
       newOrders(t.dataset.selall).forEach(o => ctx.selected[t.checked ? 'add' : 'delete'](o.id));

@@ -125,6 +125,19 @@ test('Billbee-Client: offene Bestellungen mit Status Bestätigt, Bezahlt und Im 
   assert.equal(new URL(f.calls[1].url).searchParams.get('modifiedAtMin'), '2026-12-18T00:00:00Z');
 });
 
+test('Auswertung: Seite aus Billbee ohne Adresse, mit Versanddatum und Sendungsanzahl', async () => {
+  const {createBillbeeClient, mapReportOrder} = await bb();
+  const f = fakeFetch([{status: 200, body: {Data: [{...ORDER, State: 4, ShippedAt: '2026-12-20T10:00:00Z', ShippingIds: [{ShippingId: 'a'}, {ShippingId: 'b'}]}], Paging: {TotalPages: 3, TotalRows: 501}}}]);
+  const c = createBillbeeClient({apiKey: 'K', user: 'u', password: 'p', fetch: f.fn, sleep: async () => {}});
+  const r = await c.modifiedOrders('2026-12-01T00:00:00.000Z', 2);
+  const q = new URL(f.calls[0].url).searchParams;
+  assert.deepEqual([q.get('modifiedAtMin'), q.get('page'), q.get('orderStateId')], ['2026-12-01T00:00:00Z', '2', null]);
+  assert.deepEqual([r.seiten, r.gesamt], [3, 501]);
+  const o = mapReportOrder(r.orders[0], 'seses');
+  assert.deepEqual([o.bbShippedAt, o.bbLabels], [Date.parse('2026-12-20T10:00:00Z'), 2]);
+  assert.ok(!JSON.stringify(o).includes('Musterfrau') && !('rcpt' in o));
+});
+
 test('Shop-Prüfung: alle Shops und Status seit Stichtag, gezählt ohne Endkundendaten', async () => {
   const {createBillbeeClient, shopOverview} = await bb();
   const b2b = {BillbeeShopId: 1, BillbeeShopName: 'B2B'}, ev = {BillbeeShopId: 2, BillbeeShopName: 'Endverbraucher'};

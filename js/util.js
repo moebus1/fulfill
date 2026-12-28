@@ -29,6 +29,7 @@
   const fmtDT = ts => new Date(ts).toLocaleString('de-DE', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
   const fmtD = ts => new Date(ts).toLocaleDateString('de-DE');
   const dayStart = ts => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const nextDay = ts => { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1); return d.getTime(); };   // auch bei Zeitumstellung richtig
   const isToday = ts => !!ts && dayStart(ts) === dayStart(Date.now());
   const isoDay = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -47,5 +48,5 @@
     return s;
   }
 
-  RS.util = {barcodeSVG, esc, round1, fmtKg, fmtDT, fmtD, dayStart, isToday, isoDay, age, rnd};
+  RS.util = {barcodeSVG, esc, round1, fmtKg, fmtDT, fmtD, dayStart, nextDay, isToday, isoDay, age, rnd};
 })(globalThis.RS = globalThis.RS || {});

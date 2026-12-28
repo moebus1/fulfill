@@ -22,7 +22,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 | `js/data/billbee-demo.js` | Demo-Bestellquelle (erfundene Bestellungen) |
 | `js/data/billbee-quelle.js` | Bestellquelle Billbee: ruft die Edge Function `billbee` auf (`bestellquelle: 'billbee'` in `js/config.js`) |
 | `js/pdf.js` | Original-PDFs aus Billbee mit internen Trennblättern zu einem Druckauftrag zusammenfügen (pdf-lib) |
-| `supabase/functions/billbee/` | Edge Function: `index.ts` (Aktionen liste, scan, lieferschein, status, label, shops, diagnose), `billbee.js` (Billbee-API, Umrechnung, Bremse/429) |
+| `supabase/functions/billbee/` | Edge Function: `index.ts` (Aktionen liste, scan, lieferschein, status, label, shops, auswertung, diagnose), `billbee.js` (Billbee-API, Umrechnung, Bremse/429) |
 | `.github/workflows/` | Tests bei jedem PR; Edge Function automatisch bereitstellen bei Änderung auf `main` |
 | `js/config.js` | Supabase-URL und Publishable Key (öffentlich); leer = reine Demo |
 | `js/vendor/` | supabase-js 2.120.0, pdf-lib 1.17.1 (fest eingebunden, MIT-Lizenz) |
@@ -106,6 +106,8 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 **Protokoll / Abrechnung**
 - Jede Aktion protokollieren: Zeit, Kunde, Bestellnummer, Art (Paket/Palette/Storno/DSV), Paketnr., Versanddienst, Sendungsnummer, Gewicht, Artikelmenge.
 - Auswertung je Kunde und Zeitraum: Artikel (aktuelle Abrechnungsbasis), Bestellungen, Pakete (je Versanddienst), Paletten. Stornierte Labels zählen nicht. Export CSV (Excel, Semikolon, UTF-8 mit BOM).
+
+- **Auswertung für die Abrechnung (28.12.2026):** eigener Reiter „Auswertung“, Zeitraum tagesgenau, Bestellungen, Pakete, Paletten und Menge je SKU, CSV. Das Protokoll enthält keine SKUs und kennt nur Scans der App; die Auswertung holt deshalb alle seit Zeitraumbeginn geänderten Bestellungen frisch aus Billbee (ohne Adressen, nichts wird gespeichert) und ergänzt App-Daten. Zählung nach Versandtag (Zeitpunkt der App, sonst `ShippedAt` aus Billbee), jede Bestellung einmal mit allen Paketen. Umschaltbar: alle in Billbee versendeten / nur über die App versendete.
 
 **Mehrere Kunden (später)**
 - Einstellungen je Kunde: Billbee-Zugang, Gewichtsgrenze, Palettenregel, Status-Wechsel ja/nein, Farbe/Name.

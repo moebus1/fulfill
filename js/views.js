@@ -2,7 +2,7 @@
    Reine HTML-Erzeugung aus dem Zwischenstand der App (ctx). Kein Datenzugriff, keine Ereignisse. */
 (function (RS) {
   'use strict';
-  const {esc, fmtKg, fmtDT, fmtD, isToday, isoDay, age} = RS.util;
+  const {esc, fmtKg, fmtDT, fmtD, nextDay, isToday, isoDay, age} = RS.util;
   const L = RS.logic;
 
   const chips = (o, cust) => L.flags(o, cust).map(([c, t]) => `<span class="chip ${c}">${esc(t)}</span>`).join('');
@@ -143,13 +143,65 @@
     ${rows.length ? `<table><thead><tr><th>Zeit</th><th>Kunde</th><th>Bestellung</th><th>Art</th><th>Paket</th><th>Versand</th><th>Sendungsnummer</th><th>Gewicht</th><th>Artikel</th></tr></thead><tbody>${
       rows.slice(0, 400).map(l => `<tr><td class="nowrap">${fmtDT(l.at)}</td><td>${esc(l.customer)}</td><td>${esc(l.no)}</td><td>${esc(TYPE[l.type] || l.type)}</td><td>${esc(l.pkg)}</td><td>${esc(l.carrier)}</td><td>${esc(l.tracking)}</td><td class="nowrap">${fmtKg(l.weightKg)}</td><td>${l.items}</td></tr>`).join('')
     }</tbody></table>` : '<div class="empty">Im Zeitraum gibt es keine Einträge.</div>'}
-    <div class="hint">Artikel und Bestellungen zählen jede Bestellung, die im Zeitraum ein Paket oder eine Palette bekommen hat. Stornierte Labels zählen nicht.</div>`;
+    <div class="hint">Artikel und Bestellungen zählen jede Bestellung, die im Zeitraum ein Paket oder eine Palette bekommen hat. Stornierte Labels zählen nicht. Für die Abrechnung mit Menge je SKU: <a href="#auswertung">Auswertung</a>.</div>`;
   }
   function csvRows(log) {
     const rows = [['Zeitpunkt','Kunde','Bestellung','Billbee-ID','Art','Paket','Versand','Sendungsnummer','Gewicht kg','Artikel']];
     log.forEach(l => rows.push([new Date(l.at).toLocaleString('de-DE'), l.customer, l.no, l.orderId, TYPE[l.type] || l.type, l.pkg, l.carrier, l.tracking,
                                 l.weightKg == null ? '' : String(l.weightKg).replace('.', ','), l.items]));
     return rows;
+  }
+
+  // Auswertung für die Abrechnung: versendete Bestellungen im Zeitraum, Pakete, Menge je SKU
+  const fmtN = n => Number(n).toLocaleString('de-DE');
+  const PRESETS = [['heute', 'Heute'], ['gestern', 'Gestern'], ['monat', 'Dieser Monat'], ['vormonat', 'Letzter Monat']];
+  function auswertung(ctx) {
+    const a = ctx.report, d = a.data && a.data.customerId === ctx.cust.id ? a.data : null;
+    return `
+    <div class="row">Versendet vom <input type="date" id="a-from" value="${isoDay(a.from)}"> bis <input type="date" id="a-to" value="${isoDay(a.to)}">
+      <button class="primary" data-act="report">Auswertung erstellen</button></div>
+    <div class="row">${PRESETS.map(([k, t]) => `<button class="small" data-act="report-preset" data-id="${k}">${t}</button>`).join('')}</div>
+    ${a.error ? `<div class="loaderr">Auswertung nicht möglich – ${esc(a.error)}</div>` : ''}
+    ${d ? ergebnis(ctx, d) : '<div class="empty">Zeitraum wählen und „Auswertung erstellen“ klicken.</div>'}`;
+  }
+  function ergebnis(ctx, d) {
+    const only = ctx.report.onlyApp, r = L.report(d.orders, d.from, nextDay(d.to), ctx.cust, only);
+    const ohneApp = r.list.filter(x => !x.viaApp).length, ohneNr = r.list.filter(x => !x.packages && !x.palette).length;
+    const nos = list => list.slice(0, 20).map(esc).join(', ') + (list.length > 20 ? ' …' : '');
+    const warn = [
+      d.complete ? '' : 'Billbee hat nicht alle Bestellungen geliefert. Bitte die Auswertung noch einmal erstellen.',
+      d.notFound.length ? `${d.notFound.length} über die App versendete Bestellung(en) in Billbee nicht gefunden, sie fehlen hier: ${nos(d.notFound)}` : '',
+      r.undated.length ? `${r.undated.length} versendete Bestellung(en) ohne Versanddatum in Billbee, sie fehlen hier: ${nos(r.undated.map(o => o.no))}` : '',
+      ohneNr ? `${ohneNr} Bestellung(en) ohne Sendungsnummer, dafür ist kein Paket gezählt (unten markiert).` : ''
+    ].filter(Boolean);
+    return `
+    <h2>${esc(ctx.cust.name)} <span class="n">– versendet ${fmtD(d.from)}${d.from === d.to ? '' : ' bis ' + fmtD(d.to)}</span></h2>
+    <div class="row"><label>Zählen: <select id="a-only"><option value="">Alle in Billbee versendeten Bestellungen</option><option value="1" ${only ? 'selected' : ''}>Nur über diese App versendete</option></select></label>
+      <button data-act="report-csv">Export CSV (Excel)</button></div>
+    <div class="kpis">
+      <div class="kpi"><b>${fmtN(r.orders)}</b><span>Bestellungen${ohneApp ? ` · davon ${fmtN(ohneApp)} ohne App` : ''}</span></div>
+      <div class="kpi"><b>${fmtN(r.packages)}</b><span>Pakete</span></div>
+      <div class="kpi"><b>${fmtN(r.palettes)}</b><span>Paletten</span></div>
+      <div class="kpi"><b>${fmtN(r.qty)}</b><span>Artikel gesamt</span></div>
+    </div>
+    ${warn.map(w => `<div class="warnbox">${w}</div>`).join('')}
+    <h2>Artikel je SKU</h2>
+    ${r.skus.length ? `<table class="num2"><thead><tr><th>SKU</th><th>Artikel</th><th>Bestellungen</th><th>Menge</th></tr></thead><tbody>${
+      r.skus.map(s => `<tr><td class="nowrap">${esc(s.sku) || '–'}</td><td>${esc(s.name)}</td><td>${fmtN(s.orders)}</td><td><b>${fmtN(s.qty)}</b></td></tr>`).join('')
+    }</tbody><tfoot><tr><td>Summe</td><td></td><td></td><td>${fmtN(r.qty)}</td></tr></tfoot></table>` : '<div class="empty">Im Zeitraum wurde nichts versendet.</div>'}
+    ${r.list.length ? `<details class="rep-list"><summary>Einzelne Bestellungen anzeigen (${fmtN(r.orders)})</summary>
+      <table><thead><tr><th>Versendet</th><th>Bestellnummer</th><th>Inhalt</th><th>Pakete</th><th>Vermerk</th></tr></thead><tbody>${
+      r.list.map(x => `<tr><td class="nowrap">${fmtD(x.at)}</td><td>${esc(x.o.no)}</td><td>${inhalt(x.o)}</td><td>${x.palette ? 'Palette' : x.packages}</td>
+        <td>${x.viaApp ? '' : '<span class="chip yellow">OHNE APP</span>'}${!x.packages && !x.palette ? '<span class="chip red">KEINE SENDUNGSNUMMER</span>' : ''}</td></tr>`).join('')
+      }</tbody></table></details>` : ''}
+    <div class="hint">Jede Bestellung zählt einmal, am Versandtag, mit allen Paketen. „Ohne App“ heißt: in Billbee versendet, aber nicht am Scan-Platz gescannt. In der App stornierte Labels zählen nicht.</div>`;
+  }
+  function reportCsvRows(cust, d, r, onlyApp) {
+    const n = v => String(v).replace('.', ',');
+    return [['Kunde', cust.name], ['Versendet von', fmtD(d.from)], ['Versendet bis', fmtD(d.to)],
+      ['Gezählt', onlyApp ? 'Nur über die App versendete' : 'Alle in Billbee versendeten'],
+      ['Bestellungen', r.orders], ['Pakete', r.packages], ['Paletten', r.palettes], ['Artikel gesamt', n(r.qty)], [],
+      ['SKU', 'Artikel', 'Bestellungen', 'Menge'], ...r.skus.map(s => [s.sku, s.name, s.orders, n(s.qty)])];
   }
 
   // Eigenes Browser-Profil (--user-data-dir): Läuft schon ein normales Fenster, ignoriert der Browser
@@ -226,5 +278,5 @@
     </form>`;
   }
 
-  RS.views = {buero, scan, protokoll, einstellungen, shops, login, csvRows};
+  RS.views = {buero, scan, protokoll, auswertung, einstellungen, shops, login, csvRows, reportCsvRows};
 })(globalThis.RS = globalThis.RS || {});

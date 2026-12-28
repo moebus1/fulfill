@@ -69,6 +69,12 @@ export function mapOrder(o, customerId) {
   };
 }
 
+// Für die Auswertung: ohne Adresse, dafür mit Versanddatum und Anzahl der Sendungen laut Billbee
+export function mapReportOrder(o, customerId) {
+  const {rcpt: _adresse, ...m} = mapOrder(o, customerId);
+  return {...m, bbShippedAt: o.ShippedAt ? Date.parse(o.ShippedAt) : null, bbLabels: (o.ShippingIds || []).length};
+}
+
 // ---------- Shop-Prüfung: welche Bestellungen je Shop und Status kommen in die App? ----------
 export const shopName = o => (o.Seller && o.Seller.BillbeeShopName) || (o.Seller && o.Seller.BillbeeShopId ? 'Shop ' + o.Seller.BillbeeShopId : 'Ohne Shop (z. B. von Hand angelegt)');
 const STATE_NAMES = {2: 'Bestätigt', 3: 'Bezahlt', 4: 'Versendet', 6: 'Gelöscht', 8: 'Storniert', 16: 'Im Fulfillment'};
@@ -196,6 +202,13 @@ export function createBillbeeClient(opts) {
       await page([STATE.BESTAETIGT, STATE.BEZAHLT, STATE.IM_FULFILLMENT].map(s => 'orderStateId=' + s).join('&'));
       await page('orderStateId=' + STATE.VERSENDET + '&modifiedAtMin=' + encodeURIComponent(String(sinceIso).replace(/\.\d+Z$/, 'Z')));
       return out;
+    },
+    // Auswertung: eine Seite aller seit sinceIso geänderten Bestellungen, jeder Status.
+    // Wer ab diesem Tag versendet wurde, wurde ab diesem Tag auch geändert – so fehlt keine versendete Bestellung.
+    async modifiedOrders(sinceIso, page) {
+      const r = await call('GET', '/orders?modifiedAtMin=' + encodeURIComponent(String(sinceIso).replace(/\.\d+Z$/, 'Z')) + '&pageSize=250&page=' + page);
+      const pg = (r && r.Paging) || {}, orders = (r && r.Data) || [];
+      return {orders, seiten: pg.TotalPages || 1, gesamt: pg.TotalRows == null ? null : pg.TotalRows};
     },
     // Alle Bestellungen ab einem Bestelldatum, jeder Shop und jeder Status (nur für die Shop-Prüfung)
     async ordersSince(sinceIso, maxPages = 20) {

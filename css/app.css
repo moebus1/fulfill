@@ -43,6 +43,10 @@ tr.sel td{background:#e3f1e6}
 button.small{white-space:nowrap}
 .lfd{font-weight:700;font-size:16px;cursor:help}
 .loaderr{color:#fff;background:#c62828;padding:10px 14px;border-radius:10px;margin-bottom:12px;font-weight:600}
+.warnbox{background:#fff3bf;color:#6b5400;padding:10px 14px;border-radius:10px;margin-top:12px;font-weight:600}
+.num2 th:nth-child(n+3),.num2 td:nth-child(n+3){text-align:right;width:1%;white-space:nowrap}
+tfoot td{font-weight:700;background:#eef1ec;border-top:2px solid var(--line)}
+.rep-list{margin:16px 0}.rep-list summary{cursor:pointer;font-weight:700;margin-bottom:10px}
 .empty{color:var(--muted);padding:14px;background:var(--card);border:1px dashed var(--line);border-radius:10px}
 .chip{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:9px;margin:0 4px 3px 0;white-space:nowrap}
 .chip.red{background:#fde3e1;color:#9b1c13}.chip.blue{background:#dfeafd;color:#174a9c}
