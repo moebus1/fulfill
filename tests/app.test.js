@@ -100,6 +100,17 @@ test(srcName + ': ' + 'Bereits versendet → orange, erneuter Scan erzeugt Zusat
   assert.equal((await t.order(o.id)).shipments.length, 3);
 });
 
+test(srcName + ': ' + 'Zusatzlabels behalten das Gewicht des ersten Labels', async () => {
+  for (const no of ['10453', '10454']) {
+    const t = setup(); await t.init();
+    const o = await t.order(no);
+    await t.scan(o.id);
+    const first = (await t.order(o.id)).shipments.map(s => s.weightKg);
+    for (let i = 0; i < 4; i++) await t.scan(o.id);   // zweimal orange + Bestätigung = 2 Zusatzlabels
+    assert.deepEqual((await t.order(o.id)).shipments.map(s => s.weightKg), [...first, first[0], first[0]]);
+  }
+});
+
 test(srcName + ': ' + 'Hinweis → gelb, Label erst nach erneutem Scan', async () => {
   const t = setup(); await t.init();
   const o = await t.order('10455');

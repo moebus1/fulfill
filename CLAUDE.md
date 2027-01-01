@@ -83,7 +83,7 @@ Sprache der Oberfläche und aller Texte: **Deutsch**. Nutzer sind Lagermitarbeit
 **Scan-Platz – Verhalten**
 - Grün + Ton: Label(s) gedruckt („Paket 1 von 2“), Bestellung versendet.
 - Gelb: Bestellung hat Notiz → Notiz groß anzeigen; Label erst nach erneutem Scan (Bestätigung, 60 s gültig).
-- Orange: bereits versendet → erneuter Scan innerhalb 30 s erzeugt **ein weiteres Label** (Zusatzpaket).
+- Orange: bereits versendet → erneuter Scan innerhalb 30 s erzeugt **ein weiteres Label** (Zusatzpaket) mit demselben Gewicht wie das erste Label, nicht geteilt (Entscheidung Gabriel, 01.01.2027).
 - Blau: Palette – kein Label, Bestellung in „Spedition offen“.
 - Rot: unbekannt, storniert, Gewicht fehlt, Fehler.
 - Gleicher Code innerhalb 1,5 s = versehentlicher Doppelscan → ignorieren.

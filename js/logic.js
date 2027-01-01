@@ -58,8 +58,6 @@
     if (n == null) return null;
     return Array.from({length: n}, () => round1(weightKg / n));
   }
-  // Zusatzpaket nach „bereits versendet“: Anteil, höchstens die Grenze
-  const extraWeight = (weightKg, activeCount, limitKg) => round1(Math.min(limitKg, weightKg / (activeCount + 1)));
 
   // Versanddienst aus Billbee vorhanden? (Demo-Bestellungen haben kein „shipping“ und gelten als vollständig)
   const shippingMissing = o => !!o.shipping && !(o.shipping.providerId && o.shipping.productId);
@@ -170,7 +168,7 @@
   RS.logic = {
     STATUS, CUSTOMER_DEFAULTS, withDefaults, STACKS,
     isNew, hasNote, splitNew, orderDate, inScope, qtySum, activeShip, orderWeight, missingWeightItems,
-    isPalette, paletteWarn, goesOnPalette, pkgCount, splitWeights, extraWeight,
+    isPalette, paletteWarn, goesOnPalette, pkgCount, splitWeights,
     flags, shippingMissing, scannable, stackOf, mainSku, sortForPrint, groupStacks, stats, shipInfo, report, csv,
     DOUBLE_SCAN_MS, NOTE_CONFIRM_MS, EXTRA_CONFIRM_MS, isDoubleScan, dayStart
   };
