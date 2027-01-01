@@ -196,13 +196,13 @@
         }
       }
 
-      // Bereits versendet → Zusatzpaket nur nach erneutem Scan innerhalb 30 s
+      // Bereits versendet → Zusatzpaket nur nach erneutem Scan innerhalb 30 s; gleiches Gewicht wie das erste Label
       if (o.status === 'versendet') {
         if (state.pending && state.pending.type === 'extra' && state.pending.id === o.id) {
           state.pending = null;
           const cnt = L.activeShip(o).length;
           wait('Weiteres Label wird erstellt');
-          const m = await deps.ds.createLabel(o, {weightKg: L.extraWeight(o.weightKg, cnt, cust.limitKg), caption: (cnt + 1) + ' (Zusatz)'});
+          const m = await deps.ds.createLabel(o, {weightKg: weights[0], caption: (cnt + 1) + ' (Zusatz)'});
           showLabels([m]);
           finish(o, [log('paket', o, cust, m.shipment)], false);
           panel('green', 'Weiteres Label gedruckt', `${tag} · Paket ${m.shipment.pkg} · ${fmtKg(m.shipment.weightKg)}`, `${esc(o.carrier)} · ${esc(o.rcpt.name)} · Gewicht ggf. im Büro korrigieren`, 'ok');
